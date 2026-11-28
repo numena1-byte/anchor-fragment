@@ -460,5 +460,11 @@ check( '17w "This teaching is found in paragraph 4 of TD" names the source', ! e
 $q = run1( $an, $get, '<p>He wrote, “' . $bread . '” This is nonsense, he said in Test Document 4, and left.</p>' );
 check( '17x an ordinary "This is ..." sentence is still the author\'s', empty( $q[0]['typed'] ) || false === $q[0]['typed'][0]['attached'], json_encode( $q[0]['typed'] ?? null ) );
 
+// 17y-17z. 0.15.6: a sentence that introduces the next quotation is not the cite of the one before it.
+$q = run1( $an, $get, '<p>He wrote, “' . $bread . '” Paragraph 4 of Test Document says:</p><p>x</p>' );
+check( '17y "Paragraph 4 of TD says:" after a quotation belongs to the next one', empty( $q[0]['typed'] ) || false === $q[0]['typed'][0]['attached'], json_encode( $q[0]['typed'] ?? null ) );
+$q = run1( $an, $get, '<p>He wrote, “' . $bread . '” (Test Document 4). Paragraph 5 says:</p>' );
+check( '17z a cite in brackets is still the cite when a later sentence introduces something', ! empty( $q[0]['typed'] ) && false !== ( $q[0]['typed'][0]['attached'] ?? true ), json_encode( $q[0]['typed'] ?? null ) );
+
 echo $fail ? "\n$fail FAILED\n" : "\nAll passed\n";
 exit( $fail ? 1 : 0 );

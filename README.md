@@ -47,6 +47,10 @@ A cite that starts the sentence right after a quotation and is its subject ("...
 - **Earlier wordings of revised paragraphs.** The Catechism's no. 2267 (the death penalty) was rewritten in 2018, and the vatican.va text is the new one, so posts quoting the 1997 wording showed up as "not found". The plugin now ships `data/catechism-editions.json`: hashed five-word runs (never text) of the old no. 2267, merged into the Catechism's index when matching. A quotation of the old wording matches paragraph 2267 as usual. The file can take other paragraphs and other revised documents.
 - **Context on the review cards.** Each card on Tools > Citations to fix now shows a few words either side of the quotation, so you can see what the cite was read from. It appears once the post is matched again.
 
+## 0.15.6
+
+A sentence after a quotation that ends by introducing the next one ("Paragraph 39 of that document says:") belongs to the next quotation. It was being read as the cite of the quotation before it, in post 1732 the quoted title of a pastoral letter, which became "Catechism 39" and was not found.
+
 ## 0.15.5
 
 A bare number with no document still makes the guess that goes by the words alone, as before 0.14.5; the second guess is added beside it, not in its place.

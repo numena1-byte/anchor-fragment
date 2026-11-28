@@ -647,6 +647,11 @@ class AF_Analyzer {
 		if ( '' === $a ) {
 			return false;
 		}
+		// "Paragraph 39 of that document says:": a sentence that ends by introducing the next quotation belongs to that quotation, not to the one before it.
+		$first = preg_split( '/(?<=[.!?])\s+(?=[\p{Lu}\x{201C}"(])/u', $a, 2 );
+		if ( $first && mb_strlen( $first[0] ) <= 160 && preg_match( '/\b(?:says?|states?|reads?|teaches|writes?|declares?|affirms?|continues?|explains?)\s*:\s*$/iu', trim( $first[0] ) ) ) {
+			return true;
+		}
 		if ( preg_match( '/^[^\x{201C}]{0,140}?\x{201D}(\s*[(\[])?/u', $a, $cm ) ) {
 			// "...Never again war!” (Fratelli Tutti 258)": the closing mark that ends the quotation, with its cite right after it.
 			return empty( $cm[1] );
