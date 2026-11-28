@@ -14,6 +14,7 @@ How to read a row: "moved" is the number of edges whose status changed (or that 
 | 0.15.3 → 0.15.4 | Keep the second guess until another work is named | 19 | 2 | The gains returned, and the 16860 regression with them: the guess with no document at all ("null 1") that had credited "(1)" and "(2)" was gone |
 | 0.15.4 → 0.15.5 | The second guess goes beside the guess by words alone | 17 | 0 | Against 0.14.3: 13 low to high, 2 medium to high, 1 conflict to high, 1 false conflict gone. Table: high 1096, medium 598, low 522, conflict 56 |
 | 0.15.5 → 0.15.6 | A sentence after a quotation that ends by introducing the next one ("Paragraph 39 of that document says:") is not that quotation's cite | 1 | 0 | The one edge that moved was the target: not_found CCC 39 on the quoted title of a pastoral letter in post 1732. not_found 26 → 25 |
+| 0.15.6 → 0.16.0 | New edge status `shared` for the same words in several paragraphs with no author cite (was `ambiguous`) | 119 | 0 | Exactly the 119 ambiguous edges became shared; nothing else moved. A relabelling, not a parser rule. Only the 33 posts that had ambiguous cards were re-matched |
 
 What the rows say so far: one rule (a document carried to a bare number) took five versions to get right, and four of the five versions would have shipped a regression if the graph had not been compared. The comparison found every one of them; reading the cards alone did not.
 
