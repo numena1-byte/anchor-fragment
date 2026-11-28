@@ -95,8 +95,6 @@ check( 'a range is said as a list', 'You cited Humanae vitae 11, but its words a
 check( 'the next paragraph is called out as an off-by-one', 'next_to' === $d['hint'], $d['hint'] );
 $d = AF_Fix::diagnose( 'conflict', $edges( 1, 3 ), $reg );
 check( 'another document is called out', 'other_document' === $d['hint'] && 'Catechism' === $d['found'][0]['title'], json_encode( $d ) );
-$d = AF_Fix::diagnose( 'ambiguous', $edges( 1, 4 ), $reg );
-check( 'ambiguous says which paragraphs fit', false !== strpos( $d['headline'], 'Catechism 5, 6' ) && empty( $d['cited'] ), $d['headline'] );
 $d = AF_Fix::diagnose( 'not_found', $edges( 1, 5 ), $reg );
 check( 'not_found says what was cited', false !== strpos( $d['headline'], 'You cited Catechism 77' ) && empty( $d['found'] ), $d['headline'] );
 check( 'diagnose copes with no edges', 'The cite and the words disagree.' === AF_Fix::diagnose( 'conflict', array(), $reg )['headline'] );
@@ -104,12 +102,12 @@ check( 'diagnose copes with no edges', 'The cite and the words disagree.' === AF
 // the list
 $r = AF_Fix::items( array( 'kind' => 'conflict' ) );
 check( 'conflicts listed, not the high one', 5 === $r['shown'], (string) $r['shown'] );
-check( 'counts per kind', 5 === $r['counts']['conflict'] && 1 === $r['counts']['ambiguous'] && 1 === $r['counts']['not_found'], json_encode( $r['counts'] ) );
+check( 'counts per kind', 5 === $r['counts']['conflict'] && 0 === $r['counts']['ambiguous'] && 1 === $r['counts']['not_found'], json_encode( $r['counts'] ) );
 check( 'sorted by post title and carries the edit link', 'Alpha' === $r['items'][0]['title'] && false !== strpos( $r['items'][0]['edit_url'], 'post=1' ) && 'Beta' === $r['items'][4]['title'], json_encode( array_column( $r['items'], 'title' ) ) );
 check( 'the excerpt and matcher note come along', 'And this We do relying' === $r['items'][1]['excerpt'] && '' !== $r['items'][1]['note'] );
 check( 'the words around the quotation come along', 'the Pope writes,' === $r['items'][1]['around']['before'] && 'He goes on.' === $r['items'][1]['around']['after'], json_encode( $r['items'][1]['around'] ?? null ) );
 check( 'paragraph links are filled in', 'https://v.example/humanae-vitae#31' === $r['items'][1]['found'][0]['link'], json_encode( $r['items'][1]['found'] ) );
-check( 'all kinds together', 7 === AF_Fix::items( array( 'kind' => 'all' ) )['shown'] );
+check( 'all kinds together (the same words in several documents is not one of them)', 6 === AF_Fix::items( array( 'kind' => 'all' ) )['shown'] );
 check( 'filter by document', 3 === AF_Fix::items( array( 'kind' => 'conflict', 'doc' => 'humanae-vitae' ) )['shown'] );
 check( 'filter by words in the title', 1 === AF_Fix::items( array( 'kind' => 'conflict', 'q' => 'bet' ) )['shown'] );
 

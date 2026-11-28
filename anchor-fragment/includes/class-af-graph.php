@@ -8,7 +8,7 @@
  *   post_id            -> post (the post's URL, later a strong reference)
  *   doc, locator       -> anchor.document, anchor.locator
  *   basis              -> basis   ("typed": the author cited it and the text agrees; "text-match": found by the words alone)
- *   status             -> how sure the matcher is: high, medium, low, ambiguous, conflict, partial, cross_reference, unchecked, no_index, mention, translation, not_found, semantic (a second opinion, if the site owner set one up, found the same meaning)
+ *   status             -> how sure the matcher is: high, medium, low, ambiguous (older graphs), shared, conflict, partial, cross_reference, unchecked, no_index, mention, translation, not_found, semantic (a second opinion, if the site owner set one up, found the same meaning)
  *   quote_hash         -> commentary.contentHash (a fingerprint of the quotation; no text is kept)
  *   matched_at         -> matchedAt
  *   confirmed          -> confirmed (NULL not reviewed, 1 yes, 0 no); kept when a post is matched again
@@ -118,15 +118,18 @@ class AF_Graph {
 		foreach ( (array) ( $res['quotes'] ?? array() ) as $q ) {
 			$status = $q['status'];
 			if ( ! empty( $q['best'] ) && in_array( $status, array( 'high', 'medium', 'low', 'ambiguous', 'conflict', 'partial', 'cross_reference' ), true ) ) {
+				// The same words in several paragraphs, with no cite from the author to choose between them (scripture, a prayer, a text the
+				// Catechism quotes from another document): not a mistake to review, and not a citation of any one of them, so it is "shared".
+				$edge_status = 'ambiguous' === $status ? 'shared' : $status;
 				foreach ( $q['best']['locators'] as $loc ) {
-					$add( $q, $q['best']['doc'], $loc, 'high' === $status ? 'typed' : 'text-match', $status, round( (float) $q['best']['coverage'], 3 ) );
+					$add( $q, $q['best']['doc'], $loc, 'high' === $status ? 'typed' : 'text-match', $edge_status, round( (float) $q['best']['coverage'], 3 ) );
 				}
 				// An ambiguous quotation is a choice between candidates, so the ones that fit as well belong in the graph too.
 				if ( 'ambiguous' === $status ) {
 					foreach ( (array) ( $q['alt'] ?? array() ) as $a ) {
 						if ( (float) $a['coverage'] >= (float) $q['best']['coverage'] - self::TIE ) {
 							foreach ( $a['locators'] as $loc ) {
-								$add( $q, $a['doc'], $loc, 'text-match', 'ambiguous', round( (float) $a['coverage'], 3 ) );
+								$add( $q, $a['doc'], $loc, 'text-match', 'shared', round( (float) $a['coverage'], 3 ) );
 							}
 						}
 					}
@@ -577,6 +580,7 @@ class AF_Graph {
 			'review'    => array( 'conflict', 'ambiguous' ),
 			'conflict'  => array( 'conflict' ),
 			'ambiguous' => array( 'ambiguous' ),
+			'shared'    => array( 'shared' ),
 			'unchecked' => array( 'unchecked', 'no_index', 'mention', 'translation', 'not_found' ),
 			'no_index'  => array( 'no_index' ),
 			'not_found' => array( 'not_found' ),

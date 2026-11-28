@@ -339,6 +339,7 @@ class AF_Fix {
 			function drawKinds(counts) {
 				kindsBox.textContent = '';
 				['conflict', 'not_found', 'ambiguous', 'all'].forEach(function (k) {
+					if (k === 'ambiguous' && !counts.ambiguous) { return; } // Same words in several documents is "shared" now, and nothing to fix.
 					var n = k === 'all' ? counts.conflict + counts.not_found + counts.ambiguous : counts[k];
 					var a = el('a', KIND_NAMES[k] + ' (' + n + ')'); a.href = '#'; if (k === kind) { a.className = 'on'; }
 					a.addEventListener('click', function (e) { e.preventDefault(); kind = k; load(); });

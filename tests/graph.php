@@ -108,7 +108,7 @@ $conf = array_values( array_filter( $rv['groups'], function ( $g ) { return 1 ==
 check( 'review finds the conflict quotation with its excerpt', 1 === count( $conf ), json_encode( $rv ) );
 check( 'a conflict shows the typed and the matched paragraph together', 2 === count( $conf[0]['edges'] ) && 'typed' === $conf[0]['edges'][0]['basis'], json_encode( $conf ) );
 $amb = array_values( array_filter( $rv['groups'], function ( $g ) { return 2 === count( $g['edges'] ) && 'ambiguous' === $g['edges'][0]['status']; } ) );
-check( 'ambiguous quotation is listed once with both paragraphs', 1 === count( $amb ) && 2 === $rv['total'], json_encode( $rv['total'] ) );
+check( 'the same words in several paragraphs are "shared", not a review item', 0 === count( $amb ) && 1 === $rv['total'], json_encode( $rv['total'] ) );
 $typed = (int) $conf[0]['edges'][0]['id']; $matched = (int) $conf[0]['edges'][1]['id'];
 AF_Graph::set_confirmed( $typed, 0 );
 AF_Graph::set_confirmed( $matched, 1 );
@@ -127,7 +127,7 @@ $kept = $wpdb->get_results( "SELECT confirmed FROM wp_af_citations WHERE id = $m
 check( 're-matching keeps the decision', 1 === (int) $kept[0]['confirmed'] );
 AF_Graph::set_confirmed( $matched, null );
 check( 'clear removes the decision', null === $wpdb->get_var( "SELECT confirmed FROM wp_af_citations WHERE id = $matched" ) );
-check( 'status names', array( 'conflict', 'ambiguous' ) === AF_Graph::status_set( 'review' ) && array( 'all' ) === AF_Graph::status_set( 'all' ) );
+check( 'status names', array( 'conflict', 'ambiguous' ) === AF_Graph::status_set( 'review' ) && array( 'shared' ) === AF_Graph::status_set( 'shared' ) && array( 'all' ) === AF_Graph::status_set( 'all' ) );
 
 // A cross-reference (the Catechism quotes the source the post cites): both edges are recorded, as cross_reference, and count as confident.
 $resX = array( 'quotes' => array( array( 'i' => 1, 'status' => 'cross_reference', 'words' => 30, 'hash' => 'hxref', 'best' => $b( 'catechism', array( 112 ), 1.0 ), 'alt' => array(), 'typed' => array( array( 'doc' => 'dei-verbum', 'loc' => array( 12 ) ) ) ) ) );
@@ -162,7 +162,7 @@ check( '0.12.1 filters include mention and translation under unchecked', array( 
 // An ambiguous quotation between two documents records both candidates; a weak alternative is left out.
 $resA = array( 'quotes' => array( array( 'i' => 1, 'status' => 'ambiguous', 'words' => 19, 'hash' => 'hamb', 'best' => $b( 'evangelii-gaudium', array( 48 ), 1.0 ), 'alt' => array( array( 'doc' => 'dilexi-te', 'locators' => array( 36 ), 'coverage' => 1.0 ), array( 'doc' => 'laudato-si', 'locators' => array( 9 ), 'coverage' => 0.3 ) ), 'typed' => array() ) ) );
 $ra = AF_Graph::rows_from_result( $resA );
-check( 'ambiguous across documents records the equal candidates only', 2 === count( $ra ) && null !== $by( $ra, 'dilexi-te', 36 ) && null !== $by( $ra, 'evangelii-gaudium', 48 ) && null === $by( $ra, 'laudato-si', 9 ), json_encode( array_keys( $ra ) ) );
+check( 'ambiguous across documents records the equal candidates only', 2 === count( $ra ) && null !== $by( $ra, 'dilexi-te', 36 ) && null !== $by( $ra, 'evangelii-gaudium', 48 ) && null === $by( $ra, 'laudato-si', 9 ) && 'shared' === $by( $ra, 'dilexi-te', 36 )['status'], json_encode( array_keys( $ra ) ) );
 
 // A typed number that disagrees with a high match is not an edge.
 $resH = array( 'quotes' => array( array( 'i' => 1, 'status' => 'high', 'words' => 30, 'hash' => 'hhigh', 'best' => $b( 'dilexi-te', array( 16 ) ), 'alt' => array(), 'typed' => array( array( 'doc' => 'dilexi-te', 'loc' => array( 21 ) ), array( 'doc' => 'dilexi-te', 'loc' => array( 16 ) ) ) ) ) );
