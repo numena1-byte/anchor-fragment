@@ -47,6 +47,10 @@ A cite that starts the sentence right after a quotation and is its subject ("...
 - **Earlier wordings of revised paragraphs.** The Catechism's no. 2267 (the death penalty) was rewritten in 2018, and the vatican.va text is the new one, so posts quoting the 1997 wording showed up as "not found". The plugin now ships `data/catechism-editions.json`: hashed five-word runs (never text) of the old no. 2267, merged into the Catechism's index when matching. A quotation of the old wording matches paragraph 2267 as usual. The file can take other paragraphs and other revised documents.
 - **Context on the review cards.** Each card on Tools > Citations to fix now shows a few words either side of the quotation, so you can see what the cite was read from. It appears once the post is matched again.
 
+## 0.16.1
+
+On "Citations to fix", the filters are named "Citation and text disagree" and "Text not found".
+
 ## What is reviewed, and what is only recorded
 
 Reviewed (the review lists and "Citations to fix"): `conflict` (the cite and the words disagree) and `not_found` (a typed cite whose words are not in the paragraph or anywhere else we hold). Recorded in the database but not reviewed, for now: `mention` (a paragraph the author names near a quotation, not as its source), `shared` (the same words in several paragraphs, with no cite from the author), `translation`, `unchecked` and `no_index`. They stay in the graph table with their status, so they can be listed or reviewed later.

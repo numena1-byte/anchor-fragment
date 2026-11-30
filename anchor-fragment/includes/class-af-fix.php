@@ -86,7 +86,7 @@ class AF_Fix {
 		if ( 'conflict' === $status ) {
 			$headline = $cited && $found
 				? 'You cited ' . $say( $cited ) . ', but its words are in ' . $say( $found ) . '.'
-				: 'The cite and the words disagree.';
+				: 'The citation and the text disagree.';
 			if ( 1 === count( $cited ) && $found ) {
 				$c      = $cited[0];
 				$same   = array_filter( $found, function ( $f ) use ( $c ) { return $f['doc'] === $c['doc']; } );
@@ -324,7 +324,7 @@ class AF_Fix {
 			var cfg = <?php echo wp_json_encode( $cfg ); ?>;
 			var out = document.getElementById('af-fix-out'), sum = document.getElementById('af-fix-sum'), kindsBox = document.getElementById('af-fix-kinds');
 			var showSel = document.getElementById('af-fix-show'), docSel = document.getElementById('af-fix-doc'), qIn = document.getElementById('af-fix-q');
-			var KIND_NAMES = { conflict: 'Cite and words disagree', not_found: 'Not found', ambiguous: 'Several paragraphs fit', all: 'All three' };
+			var KIND_NAMES = { conflict: 'Citation and text disagree', not_found: 'Text not found', ambiguous: 'Several paragraphs fit', all: 'All three' };
 			var HINTS = {
 				next_to: 'Next to the paragraph you cited: an off-by-one, or the quotation runs on into the next paragraph.',
 				same_document: 'Same document, a different paragraph.',

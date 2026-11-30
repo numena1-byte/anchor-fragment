@@ -97,7 +97,7 @@ $d = AF_Fix::diagnose( 'conflict', $edges( 1, 3 ), $reg );
 check( 'another document is called out', 'other_document' === $d['hint'] && 'Catechism' === $d['found'][0]['title'], json_encode( $d ) );
 $d = AF_Fix::diagnose( 'not_found', $edges( 1, 5 ), $reg );
 check( 'not_found says what was cited', false !== strpos( $d['headline'], 'You cited Catechism 77' ) && empty( $d['found'] ), $d['headline'] );
-check( 'diagnose copes with no edges', 'The cite and the words disagree.' === AF_Fix::diagnose( 'conflict', array(), $reg )['headline'] );
+check( 'diagnose copes with no edges', 'The citation and the text disagree.' === AF_Fix::diagnose( 'conflict', array(), $reg )['headline'] );
 
 // the list
 $r = AF_Fix::items( array( 'kind' => 'conflict' ) );
