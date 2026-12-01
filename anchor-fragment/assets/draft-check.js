@@ -95,9 +95,11 @@
 
 	var ta = document.getElementById( 'content' );
 	if ( ta ) { ta.addEventListener( 'input', soon ); }
-	if ( window.tinymce ) {
-		window.tinymce.on( 'AddEditor', function ( e ) { hook( e.editor ); } );
-		hook( window.tinymce.get && window.tinymce.get( 'content' ) );
-	}
+	// The visual editor may be created before or after this script runs, so look for it until it is found.
+	var tries = 0, finder = setInterval( function () {
+		var ed = window.tinymce && window.tinymce.get && window.tinymce.get( 'content' );
+		if ( ed ) { hook( ed ); }
+		if ( ( ed && ed.afHooked ) || ++tries > 120 ) { clearInterval( finder ); }
+	}, 500 );
 	setTimeout( run, 1200 ); // check what is already there when the editor opens
 }() );

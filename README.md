@@ -51,14 +51,14 @@ A cite that starts the sentence right after a quotation and is its subject ("...
 
 On "Citations to fix", the filters are named "Citation and text disagree" and "Text not found".
 
-## 0.17.0: Citation check box in the classic editor
+## 0.17.0 / 0.17.1: Citation check box in the classic editor
 
 A box called "Citation check" in the right-hand column of the classic editor (posts and pages). When you pause typing for about two and a half seconds, or paste, the draft is sent to `POST /anchorfrag/v1/draft-check`, which runs the same analyzer used on saved posts and lists only the strong findings:
 
 - the cite and the words disagree (the quoted words are in another paragraph), and
 - the cite names a paragraph of a document we have indexed, and the quoted words are not in that document.
 
-Nothing is fetched, saved or written to the graph, and the text is never changed. Mentions, quotations with no cite, quotations that fit several documents, and drafts tagged or titled as translations are not flagged. Footnotes do not survive a paste from Google Docs or Word, so a cite that exists only in a footnote cannot be seen.
+Nothing is fetched, saved or written to the graph, and the text is never changed. Mentions, quotations with no cite, quotations that fit several documents, and drafts tagged or titled as translations are not flagged. Footnotes do not survive a paste from Google Docs or Word, so a cite that exists only in a footnote cannot be seen. (0.17.1: the box now looks for the visual editor until it finds it; in 0.17.0 it could miss the editor and only react to the Text tab.)
 
 ## What is reviewed, and what is only recorded
 
