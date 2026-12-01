@@ -1,0 +1,103 @@
+/* Citation check box for the classic editor: after a pause in typing or pasting, sends the draft to the server and lists
+   citations that look wrong. It never changes the text. Needs afDraft = { rest, nonce }. */
+( function () {
+	'use strict';
+	var cfg = window.afDraft;
+	var body = document.getElementById( 'af-draft-check-body' );
+	if ( ! cfg || ! body ) { return; }
+
+	var DELAY = 2500, timer = null, last = '', seq = 0;
+
+	function getContent() {
+		var ed = window.tinymce && window.tinymce.get && window.tinymce.get( 'content' );
+		if ( ed && ! ed.isHidden() ) { return ed.getContent(); }
+		var ta = document.getElementById( 'content' );
+		return ta ? ta.value : '';
+	}
+	function getTags() {
+		var ta = document.getElementById( 'tax-input-post_tag' );
+		return ta ? ta.value.split( ',' ) : [];
+	}
+	function getTitle() {
+		var t = document.getElementById( 'title' );
+		return t ? t.value : '';
+	}
+
+	function show( nodes ) {
+		while ( body.firstChild ) { body.removeChild( body.firstChild ); }
+		nodes.forEach( function ( n ) { body.appendChild( n ); } );
+	}
+	function p( text, style ) {
+		var n = document.createElement( 'p' );
+		n.textContent = text;
+		if ( style ) { n.style.cssText = style; }
+		return n;
+	}
+
+	function render( r ) {
+		var nodes = [];
+		if ( ! r.checked ) {
+			nodes.push( p( 'No quotations found in this draft yet.' ) );
+		} else if ( ! r.flags.length ) {
+			nodes.push( p( 'Checked ' + r.checked + ' quotation' + ( 1 === r.checked ? '' : 's' ) + ': no citation problems found.' ) );
+		} else {
+			nodes.push( p( r.flags.length + ' citation' + ( 1 === r.flags.length ? '' : 's' ) + ' to look at (of ' + r.checked + ' quotation' + ( 1 === r.checked ? '' : 's' ) + '):', 'font-weight:600' ) );
+			var ul = document.createElement( 'ul' );
+			ul.style.cssText = 'margin:0 0 .5em 1.2em;list-style:disc';
+			r.flags.forEach( function ( f ) {
+				var li = document.createElement( 'li' );
+				li.style.marginBottom = '.6em';
+				var q = document.createElement( 'em' );
+				q.textContent = '“' + f.quote + '…”';
+				li.appendChild( q );
+				li.appendChild( document.createElement( 'br' ) );
+				li.appendChild( document.createTextNode( f.message ) );
+				ul.appendChild( li );
+			} );
+			nodes.push( ul );
+		}
+		if ( r.note ) { nodes.push( p( r.note, 'color:#646970' ) ); }
+		show( nodes );
+	}
+
+	function run() {
+		var content = getContent(), tags = getTags(), title = getTitle();
+		var sig = content + '\u0001' + tags.join( ',' ) + '\u0001' + title;
+		if ( sig === last ) { return; }
+		last = sig;
+		var mine = ++seq;
+		show( [ p( 'Checking…', 'color:#646970' ) ] );
+		fetch( cfg.rest, {
+			method: 'POST',
+			credentials: 'same-origin',
+			headers: { 'X-WP-Nonce': cfg.nonce, 'Content-Type': 'application/json' },
+			body: JSON.stringify( { content: content, tags: tags, title: title } )
+		} )
+			.then( function ( r ) { return r.json().then( function ( j ) { return { ok: r.ok, body: j }; } ); } )
+			.then( function ( res ) {
+				if ( mine !== seq ) { return; } // a newer check is under way
+				if ( ! res.ok ) { show( [ p( 'The check could not run: ' + ( res.body.message || 'request failed' ), 'color:#b32d2e' ) ] ); last = ''; return; }
+				render( res.body );
+			} )
+			.catch( function ( err ) { if ( mine === seq ) { show( [ p( 'The check could not run (' + err + ').', 'color:#b32d2e' ) ] ); last = ''; } } );
+	}
+
+	function soon() {
+		clearTimeout( timer );
+		timer = setTimeout( run, DELAY );
+	}
+
+	function hook( ed ) {
+		if ( ! ed || 'content' !== ed.id || ed.afHooked ) { return; }
+		ed.afHooked = true;
+		ed.on( 'input keyup change paste cut SetContent', soon );
+	}
+
+	var ta = document.getElementById( 'content' );
+	if ( ta ) { ta.addEventListener( 'input', soon ); }
+	if ( window.tinymce ) {
+		window.tinymce.on( 'AddEditor', function ( e ) { hook( e.editor ); } );
+		hook( window.tinymce.get && window.tinymce.get( 'content' ) );
+	}
+	setTimeout( run, 1200 ); // check what is already there when the editor opens
+}() );
