@@ -17,6 +17,9 @@ class AF_Draft {
 	/** Longest draft checked, in characters. */
 	const MAX = 400000;
 
+	/** Post meta holding the author's answers to "is this a translation or a paraphrase?": "hash|doc|locator" => yes | no. */
+	const META = 'af_draft_answers';
+
 	public static function init() {
 		add_action( 'add_meta_boxes', array( __CLASS__, 'add_box' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue' ) );
@@ -24,6 +27,17 @@ class AF_Draft {
 	}
 
 	public static function register_route() {
+		register_rest_route(
+			'anchorfrag/v1',
+			'/draft-answer',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( __CLASS__, 'handle_answer' ),
+				'permission_callback' => function () {
+					return current_user_can( 'edit_posts' );
+				},
+			)
+		);
 		register_rest_route(
 			'anchorfrag/v1',
 			'/draft-check',
@@ -37,13 +51,67 @@ class AF_Draft {
 		);
 	}
 
+	/** The answers recorded for a post. */
+	public static function answers( $post_id ) {
+		$a = $post_id ? get_post_meta( (int) $post_id, self::META, true ) : array();
+		return is_array( $a ) ? $a : array();
+	}
+
+	public static function handle_answer( WP_REST_Request $req ) {
+		$p       = $req->get_json_params();
+		$post_id = isset( $p['post_id'] ) ? (int) $p['post_id'] : 0;
+		if ( ! $post_id || ! current_user_can( 'edit_post', $post_id ) ) {
+			return new WP_Error( 'af_no_post', 'You cannot edit that post.', array( 'status' => 403 ) );
+		}
+		$r = self::answer( $post_id, (string) ( $p['hash'] ?? '' ), sanitize_key( (string) ( $p['doc'] ?? '' ) ), (int) ( $p['loc'] ?? 0 ), (string) ( $p['answer'] ?? '' ) );
+		return is_wp_error( $r ) ? $r : rest_ensure_response( $r );
+	}
+
+	/**
+	 * The author's answer to "Is this a translation or a paraphrase?" for one cited paragraph.
+	 *   yes  the cite is right and the meaning matches: the editor stops flagging it, and the graph counts the cite (confirmed)
+	 *   no   leave this cite out: the editor stops flagging it, and the graph leaves the cite out (rejected)
+	 * The answer is kept with the post, so it also applies when the post is saved and matched.
+	 */
+	public static function answer( $post_id, $hash, $doc, $loc, $answer ) {
+		if ( ! in_array( $answer, array( 'yes', 'no', '' ), true ) || ! preg_match( '/^[0-9a-f]{16}$/', $hash ) || '' === $doc || $loc < 1 ) {
+			return new WP_Error( 'af_answer', 'Not a valid answer.', array( 'status' => 400 ) );
+		}
+		$all = self::answers( $post_id );
+		$k   = $hash . '|' . $doc . '|' . $loc;
+		if ( '' === $answer ) {
+			unset( $all[ $k ] );
+		} else {
+			$all[ $k ] = $answer;
+		}
+		update_post_meta( (int) $post_id, self::META, $all );
+		self::apply_answers( $post_id );
+		return array( 'answer' => $answer, 'key' => $k );
+	}
+
+	/** Carry the answers over to the graph, for the quotations it already has (called again each time a post is matched). */
+	public static function apply_answers( $post_id ) {
+		global $wpdb;
+		foreach ( self::answers( $post_id ) as $k => $ans ) {
+			list( $hash, $doc, $loc ) = array_pad( explode( '|', (string) $k ), 3, '' );
+			$row = $wpdb->get_row(
+				$wpdb->prepare( 'SELECT quote_ord FROM ' . AF_Graph::table() . " WHERE post_id = %d AND quote_hash = %s AND doc = %s AND loc_num = %d AND basis = 'typed' LIMIT 1", (int) $post_id, $hash, $doc, (int) $loc ),
+				ARRAY_A
+			);
+			if ( $row ) {
+				AF_Fix::set_state( (int) $post_id, $hash, (int) $row['quote_ord'], 'yes' === $ans ? 'ok' : 'reject' );
+			}
+		}
+	}
+
 	public static function handle( WP_REST_Request $req ) {
 		$p = $req->get_json_params();
 		return rest_ensure_response(
 			self::check(
 				isset( $p['content'] ) ? (string) $p['content'] : '',
 				isset( $p['tags'] ) ? (array) $p['tags'] : array(),
-				isset( $p['title'] ) ? (string) $p['title'] : ''
+				isset( $p['title'] ) ? (string) $p['title'] : '',
+				isset( $p['post_id'] ) ? (int) $p['post_id'] : 0
 			)
 		);
 	}
@@ -67,7 +135,8 @@ class AF_Draft {
 			'af-draft-check',
 			'window.afDraft = ' . wp_json_encode(
 				array(
-					'rest'  => rest_url( 'anchorfrag/v1/draft-check' ),
+					'rest'   => rest_url( 'anchorfrag/v1/draft-check' ),
+					'answer' => rest_url( 'anchorfrag/v1/draft-answer' ),
 					'nonce' => wp_create_nonce( 'wp_rest' ),
 				)
 			) . ';',
@@ -81,7 +150,7 @@ class AF_Draft {
 	 * @param string   $title   Post title.
 	 * @return array { checked, quotes, flags[], note }
 	 */
-	public static function check( $content, array $tags, $title ) {
+	public static function check( $content, array $tags, $title, $post_id = 0 ) {
 		$content = (string) $content;
 		if ( strlen( $content ) > self::MAX ) {
 			return array( 'checked' => 0, 'flags' => array(), 'note' => 'The draft is too long to check here.' );
@@ -133,7 +202,9 @@ class AF_Draft {
 			$old = array_diff_key( $old, $still );
 		}
 
-		return self::flags_from( $res, $analyzer, $old );
+		$out = self::flags_from( $res, $analyzer, $old, $post_id && current_user_can( 'edit_post', $post_id ) ? self::answers( $post_id ) : array() );
+		$out['post_id'] = (int) $post_id;
+		return $out;
 	}
 
 	/** "Donum veritatis 20": the document's name and the paragraph. A very long title (the Catechism's) gives its short code, "CCC 2267". */
@@ -146,7 +217,7 @@ class AF_Draft {
 	}
 
 	/** Pick the strong findings out of an analyzer result. Pure, so it can be tested. */
-	public static function flags_from( array $res, $analyzer = null, array $old = array() ) {
+	public static function flags_from( array $res, $analyzer = null, array $old = array(), array $answers = array() ) {
 		$rows = AF_Graph::rows_from_result( $res );
 		$by_q = array();
 		foreach ( $rows as $r ) {
@@ -168,6 +239,9 @@ class AF_Draft {
 						continue;
 					}
 					$seen[ $anchor ] = true;
+					if ( isset( $answers[ $q['hash'] . '|' . $r['doc'] . '|' . (int) $r['loc_num'] ] ) ) {
+						continue; // The author has answered the translation-or-paraphrase question for this one.
+					}
 					$flag            = array(
 						'anchor' => $anchor,
 						'status' => $status,
@@ -176,7 +250,11 @@ class AF_Draft {
 						'found'  => array(),
 					);
 					if ( 'not_found' === $status ) {
-						$flag['detail'] = 'Is this a translation or a paraphrase? The words will not match the Vatican text if so.';
+						$flag['ask']  = 'Is this a translation or a paraphrase?';
+						$flag['hash'] = (string) $q['hash'];
+						$flag['doc']  = (string) $r['doc'];
+						$flag['loc']  = (int) $r['loc_num'];
+						$flag['detail'] = 'If so, the words will not match the Vatican text.';
 					}
 					if ( 'conflict' === $status && ! empty( $q['best'] ) ) {
 						foreach ( $q['best']['locators'] as $loc ) {

@@ -125,6 +125,8 @@ $x = AF_Fix::set_state( $it['post_id'], $it['hash'], $it['ord'], 'ok' );
 check( 'ok confirms the cite instead', 1 === (int) $wpdb->get_var( "SELECT confirmed FROM wp_af_citations WHERE post_id = 1 AND doc = 'humanae-vitae' AND loc_num = 29" ) && 0 === (int) $wpdb->get_var( "SELECT confirmed FROM wp_af_citations WHERE post_id = 1 AND doc = 'humanae-vitae' AND loc_num = 31" ) );
 AF_Fix::set_state( $it['post_id'], $it['hash'], $it['ord'], 'skip' );
 check( 'ignore leaves nothing decided in the graph', null === $wpdb->get_var( "SELECT confirmed FROM wp_af_citations WHERE post_id = 1 AND doc = 'humanae-vitae' AND loc_num = 29" ) );
+AF_Fix::set_state( $it['post_id'], $it['hash'], $it['ord'], 'reject' );
+check( 'reject leaves every cite of the quotation out of the graph', 0 === (int) $wpdb->get_var( "SELECT confirmed FROM wp_af_citations WHERE post_id = 1 AND doc = 'humanae-vitae' AND loc_num = 29" ) && 0 === (int) $wpdb->get_var( "SELECT confirmed FROM wp_af_citations WHERE post_id = 1 AND doc = 'humanae-vitae' AND loc_num = 31" ) );
 AF_Fix::set_state( $it['post_id'], $it['hash'], $it['ord'], '' );
 check( 'undo brings it back', 5 === AF_Fix::items( array( 'kind' => 'conflict' ) )['shown'] && array() === AF_Fix::states() );
 check( 'an unknown decision is refused', is_wp_error( AF_Fix::set_state( 1, 'x', 0, 'delete' ) ) );

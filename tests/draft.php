@@ -28,7 +28,7 @@ $kinds = array_map( function ( $f ) { return $f['status']; }, $out['flags'] );
 sort( $kinds );
 check( 'the conflict, the not-found and the uncited quotation are flagged', array( 'conflict', 'not_found', 'uncited' ) === $kinds, json_encode( $kinds ) );
 check( 'an uncited quotation is headed by where its words are', 'uncited' === $out['flags'][2]['status'] && 'CCC 10' === $out['flags'][2]['anchor'] && 'Uncited quotation' === $out['flags'][2]['label'], json_encode( $out['flags'][2] ) );
-check( 'not found asks whether it is a translation or a paraphrase', false !== strpos( $out['flags'][1]['detail'], 'translation or a paraphrase' ) );
+check( 'not found asks whether it is a translation or a paraphrase', false !== strpos( $out['flags'][1]['ask'], 'translation or a paraphrase' ) );
 check( 'a wrong cite is headed by its anchor and called "Wrong citation"', 'CCC 2267' === $out['flags'][0]['anchor'] && 'Wrong citation' === $out['flags'][0]['label'], json_encode( $out['flags'][0] ) );
 check( 'it says where the words are', array( 'CCC 2266' ) === $out['flags'][0]['found'], json_encode( $out['flags'][0] ) );
 check( 'words found nowhere are headed by the anchor and called "Cited text not found"', 'Laudato si’ 12' === $out['flags'][1]['anchor'] && 'Cited text not found' === $out['flags'][1]['label'] && array() === $out['flags'][1]['found'], json_encode( $out['flags'][1] ) );
@@ -66,6 +66,12 @@ check( 'a footnote marker, ibid, a link, a year and an already-read cite are not
 $oldq = q( 1, 'high', array( 'doc' => 'catechism', 'locators' => array( 2267 ), 'coverage' => 1 ), array( $t( 'catechism', 2267 ) ) );
 $o3 = AF_Draft::flags_from( array( 'quotes' => array( $oldq ), 'summary' => array(), 'post_id' => 0, 'translation' => false ), null, array( $oldq['hash'] => array( 'doc' => 'catechism', 'locator' => 2267, 'label' => 'second edition (1997)' ) ) );
 check( 'words that are an earlier wording are flagged as old wording', 1 === count( $o3['flags'] ) && 'Old wording' === $o3['flags'][0]['label'] && 'CCC 2267' === $o3['flags'][0]['anchor'], json_encode( $o3['flags'] ) );
+
+// The answer to "is this a translation or a paraphrase?" hides that flag, and a flag carries what is needed to answer it.
+$nf = AF_Draft::flags_from( array( 'quotes' => array( q( 3, 'no_match', null, array( $t( 'laudato-si', 12 ) ) ) ), 'summary' => array(), 'post_id' => 0, 'translation' => false ) );
+check( 'a not-found flag can be answered', 1 === count( $nf['flags'] ) && 'h3' === $nf['flags'][0]['hash'] && 'laudato-si' === $nf['flags'][0]['doc'] && 12 === $nf['flags'][0]['loc'] && false !== strpos( $nf['flags'][0]['ask'], 'translation or a paraphrase' ), json_encode( $nf['flags'] ) );
+$ans = AF_Draft::flags_from( array( 'quotes' => array( q( 3, 'no_match', null, array( $t( 'laudato-si', 12 ) ) ) ), 'summary' => array(), 'post_id' => 0, 'translation' => false ), null, array(), array( 'h3|laudato-si|12' => 'yes' ) );
+check( 'once answered, it is no longer flagged', 0 === count( $ans['flags'] ), json_encode( $ans['flags'] ) );
 
 echo $fail ? "\n$fail FAILED\n" : "\nall passed\n";
 exit( $fail ? 1 : 0 );

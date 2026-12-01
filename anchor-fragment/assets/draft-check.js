@@ -55,6 +55,22 @@
 				var q = document.createElement( 'em' );
 				q.textContent = '\u201C' + f.quote + '\u2026\u201D';
 				li.appendChild( q );
+				if ( f.ask ) {
+					var ask = document.createElement( 'div' );
+					ask.style.cssText = 'margin-top:.3em';
+					ask.appendChild( document.createTextNode( f.ask + ' ' ) );
+					[ [ 'yes', 'Yes' ], [ 'no', 'No' ] ].forEach( function ( b ) {
+						var btn = document.createElement( 'button' );
+						btn.type = 'button';
+						btn.className = 'button button-small';
+						btn.style.marginRight = '.3em';
+						btn.textContent = b[ 1 ];
+						btn.title = 'yes' === b[ 0 ] ? 'The cite is right and the meaning matches: stop flagging it, and count it in the citation graph.' : 'Not a translation or paraphrase: stop flagging it, and leave this cite out of the citation graph.';
+						btn.addEventListener( 'click', function () { answer( f, b[ 0 ], li ); } );
+						ask.appendChild( btn );
+					} );
+					li.appendChild( ask );
+				}
 				var more = [];
 				if ( f.found && f.found.length ) { more.push( 'Those words are in ' + f.found.join( '; ' ) + '.' ); }
 				if ( f.detail ) { more.push( f.detail ); }
@@ -72,6 +88,28 @@
 		show( nodes );
 	}
 
+	function postId() {
+		var n = document.getElementById( 'post_ID' );
+		return n ? parseInt( n.value, 10 ) || 0 : 0;
+	}
+
+	function answer( f, ans, li ) {
+		li.style.opacity = '.5';
+		fetch( cfg.answer, {
+			method: 'POST',
+			credentials: 'same-origin',
+			headers: { 'X-WP-Nonce': cfg.nonce, 'Content-Type': 'application/json' },
+			body: JSON.stringify( { post_id: postId(), hash: f.hash, doc: f.doc, loc: f.loc, answer: ans } )
+		} )
+			.then( function ( r ) { return r.json().then( function ( j ) { return { ok: r.ok, body: j }; } ); } )
+			.then( function ( res ) {
+				if ( ! res.ok ) { li.style.opacity = ''; show( [ p( 'Could not save that answer: ' + ( res.body.message || 'request failed' ), 'color:#b32d2e' ) ] ); return; }
+				last = '';
+				run();
+			} )
+			.catch( function ( err ) { li.style.opacity = ''; show( [ p( 'Could not save that answer (' + err + ').', 'color:#b32d2e' ) ] ); } );
+	}
+
 	function run() {
 		var content = getContent(), tags = getTags(), title = getTitle();
 		var sig = content + '\u0001' + tags.join( ',' ) + '\u0001' + title;
@@ -83,7 +121,7 @@
 			method: 'POST',
 			credentials: 'same-origin',
 			headers: { 'X-WP-Nonce': cfg.nonce, 'Content-Type': 'application/json' },
-			body: JSON.stringify( { content: content, tags: tags, title: title } )
+			body: JSON.stringify( { content: content, tags: tags, title: title, post_id: postId() } )
 		} )
 			.then( function ( r ) { return r.json().then( function ( j ) { return { ok: r.ok, body: j }; } ); } )
 			.then( function ( res ) {

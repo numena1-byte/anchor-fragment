@@ -133,12 +133,13 @@ class AF_Fix {
 	 * ok:   the author's cite is right (the typed paragraph is confirmed, the others rejected).
 	 * fix:  the cite needs fixing (the typed paragraph is rejected, the paragraphs where the words are found are confirmed).
 	 * skip: leave it alone; nothing changes in the graph.
+	 * reject: leave this quotation's cites out of the graph (every edge rejected).
 	 * '':   undo the decision.
 	 *
 	 * @return array|WP_Error { state, key }
 	 */
 	public static function set_state( $post_id, $hash, $ord, $state ) {
-		if ( ! in_array( $state, array( '', 'ok', 'fix', 'skip' ), true ) ) {
+		if ( ! in_array( $state, array( '', 'ok', 'fix', 'skip', 'reject' ), true ) ) {
 			return new WP_Error( 'af_fix_state', 'Unknown decision.' );
 		}
 		$edges = self::edges_of( $post_id, $hash, $ord );
@@ -150,6 +151,8 @@ class AF_Fix {
 				AF_Graph::set_confirmed( $e['id'], 'typed' === $e['basis'] ? 1 : 0 );
 			} elseif ( 'fix' === $state ) {
 				AF_Graph::set_confirmed( $e['id'], 'typed' === $e['basis'] ? 0 : 1 );
+			} elseif ( 'reject' === $state ) {
+				AF_Graph::set_confirmed( $e['id'], 0 );
 			} else {
 				AF_Graph::set_confirmed( $e['id'], null );
 			}
@@ -387,7 +390,7 @@ class AF_Fix {
 				var badge = el('span'); badge.className = 'af-badge';
 				function paintBadge() {
 					badge.className = 'af-badge ' + (it.state || '');
-					badge.textContent = it.state === 'ok' ? 'cite is right' : it.state === 'fix' ? 'cite needs fixing' : it.state === 'skip' ? 'ignored' : '';
+					badge.textContent = it.state === 'ok' ? 'cite is right' : it.state === 'fix' ? 'cite needs fixing' : it.state === 'skip' ? 'ignored' : it.state === 'reject' ? 'left out of the graph' : '';
 					badge.style.display = it.state ? '' : 'none';
 					c.className = 'af-card' + (it.state ? ' done' : '');
 				}

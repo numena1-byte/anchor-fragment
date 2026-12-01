@@ -217,6 +217,9 @@ class AF_Graph {
 			$out['added']++;
 		}
 		update_post_meta( (int) $post_id, self::META_KEY, time() . ':' . AF_VERSION );
+		if ( class_exists( 'AF_Draft' ) ) {
+			AF_Draft::apply_answers( (int) $post_id ); // answers the author gave in the editor
+		}
 		return $out;
 	}
 
