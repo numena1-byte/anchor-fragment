@@ -33,5 +33,11 @@ $res['translation'] = true;
 $out = AF_Draft::flags_from( $res );
 check( 'a translation is not compared', 1 === count( $out['flags'] ) && 'conflict' === $out['flags'][0]['status'] && '' !== $out['note'], json_encode( $out ) );
 
+// A cite for a document we do not have, on words that are in one of ours.
+$lowq = function ( $i, $cite ) { $x = q( $i, 'low', array( 'doc' => 'laudato-si', 'locators' => array( 7 ), 'coverage' => 1 ), array() ); $x['cite'] = $cite; return $x; };
+$res2 = array( 'quotes' => array( $lowq( 1, '(Veritatis Splendor 20)' ), $lowq( 2, '[1]' ), $lowq( 3, '' ), $lowq( 4, 'https://example.org/doc/20' ), $lowq( 5, 'Ibid.' ) ), 'summary' => array(), 'post_id' => 0, 'translation' => false );
+$o2 = AF_Draft::flags_from( $res2 );
+check( 'a cite we cannot read, on words found in our documents, is a wrong citation', 1 === count( $o2['flags'] ) && 'Veritatis Splendor 20' === $o2['flags'][0]['anchor'] && 'Wrong citation' === $o2['flags'][0]['label'] && array( 'Laudato si’ 7' ) === $o2['flags'][0]['found'], json_encode( $o2['flags'] ) );
+
 echo $fail ? "\n$fail FAILED\n" : "\nall passed\n";
 exit( $fail ? 1 : 0 );

@@ -158,11 +158,34 @@ class AF_Draft {
 				}
 			}
 		}
+		// A quotation whose words are in one of our documents, with a cite that the plugin could not read as any of them
+		// ("Veritatis splendor 20": a document we do not have): the cite is probably for another document, or wrong.
+		foreach ( (array) $res['quotes'] as $q ) {
+			$cite = isset( $q['cite'] ) ? trim( (string) $q['cite'] ) : '';
+			if ( 'low' !== $q['status'] || ! empty( $q['typed'] ) || empty( $q['best'] ) || '' === $cite ) {
+				continue;
+			}
+			if ( ! preg_match( '/\p{L}{3}/u', $cite ) || ! preg_match( '/\d/', $cite ) || preg_match( '#https?://#i', $cite ) ) {
+				continue;
+			}
+			$found = array();
+			foreach ( $q['best']['locators'] as $loc ) {
+				$found[] = self::anchor_label( $q['best']['doc'], $loc );
+			}
+			$flags[] = array(
+				'anchor' => trim( preg_replace( '/^[\s(\[\x{2014}\x{2013}-]+|[\s)\].,;]+$/u', '', $cite ) ),
+				'status' => 'conflict',
+				'label'  => 'Wrong citation',
+				'quote'  => (string) $q['excerpt'],
+				'found'  => $found,
+			);
+		}
 		$seen_q = array();
 		foreach ( (array) $res['quotes'] as $q ) {
 			$seen_q[] = array(
 				'quote'  => mb_substr( (string) $q['excerpt'], 0, 60 ),
 				'status' => $q['status'],
+				'cite'   => isset( $q['cite'] ) ? $q['cite'] : '',
 				'typed'  => array_map( function ( $t ) {
 					return ( isset( $t['doc'] ) ? $t['doc'] : '?' ) . ' ' . implode( ',', (array) ( $t['loc'] ?? array() ) ) . ( ! empty( $t['soft'] ) ? ' soft' : '' ) . ( isset( $t['attached'] ) && ! $t['attached'] ? ' unattached' : '' ) . ( isset( $t['indexed'] ) && ! $t['indexed'] ? ' unindexed' : '' );
 				}, (array) ( $q['typed'] ?? array() ) ),

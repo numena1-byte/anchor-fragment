@@ -578,6 +578,8 @@ class AF_Analyzer {
 				'hints'     => $hints,
 				'tag_hints' => $tag_docs,
 				'note'      => $note,
+				// The citation as the author wrote it, for the draft check (it changes nothing about how a quotation is matched).
+				'cite'      => mb_substr( trim( (string) $q['cite'] ), 0, 120 ),
 				// A little of the text on either side, so a review screen can show what the cite was read from.
 				'around'    => array( 'before' => mb_substr( trim( (string) $q['lead'] ), -170 ), 'after' => mb_substr( trim( (string) $q['after'] ), 0, 140 ) ),
 			);

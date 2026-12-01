@@ -58,7 +58,7 @@ A box called "Citation check" in the right-hand column of the classic editor (po
 - the cite and the words disagree (the quoted words are in another paragraph), and
 - the cite names a paragraph of a document we have indexed, and the quoted words are not in that document.
 
-Nothing is fetched, saved or written to the graph, and the text is never changed. Mentions, quotations with no cite, quotations that fit several documents, and drafts tagged or titled as translations are not flagged. Footnotes do not survive a paste from Google Docs or Word, so a cite that exists only in a footnote cannot be seen. (0.17.1: the box now looks for the visual editor until it finds it; in 0.17.0 it could miss the editor and only react to the Text tab.)
+Nothing is fetched, saved or written to the graph, and the text is never changed. Mentions, quotations with no cite, quotations that fit several documents, and drafts tagged or titled as translations are not flagged. Footnotes do not survive a paste from Google Docs or Word, so a cite that exists only in a footnote cannot be seen. (0.17.3: a quotation whose words are in one of our documents, with a cite that cannot be read as any of them ("Veritatis splendor 20": a document we do not have), is flagged as a wrong citation, with where the words are. 0.17.2: each problem is headed by its anchor, with the labels "Wrong citation" and "Citation not found". 0.17.1: the box now looks for the visual editor until it finds it; in 0.17.0 it could miss the editor and only react to the Text tab.)
 
 ## What is reviewed, and what is only recorded
 
