@@ -55,12 +55,15 @@
 				var q = document.createElement( 'em' );
 				q.textContent = '\u201C' + f.quote + '\u2026\u201D';
 				li.appendChild( q );
-				if ( f.found && f.found.length ) {
+				var more = [];
+				if ( f.found && f.found.length ) { more.push( 'Those words are in ' + f.found.join( '; ' ) + '.' ); }
+				if ( f.detail ) { more.push( f.detail ); }
+				more.forEach( function ( t ) {
 					var w = document.createElement( 'div' );
 					w.style.cssText = 'color:#646970;margin-top:.2em';
-					w.textContent = 'Those words are in ' + f.found.join( '; ' ) + '.';
+					w.textContent = t;
 					li.appendChild( w );
-				}
+				} );
 				ul.appendChild( li );
 			} );
 			nodes.push( ul );

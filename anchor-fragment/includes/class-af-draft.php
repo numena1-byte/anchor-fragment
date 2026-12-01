@@ -107,7 +107,33 @@ class AF_Draft {
 		$res['post_id']     = 0;
 		$res['translation'] = $translation;
 
-		return self::flags_from( $res, $analyzer );
+		// Words that match only an earlier wording of a paragraph (the Catechism's no. 2267 before 2018): ask again against the
+		// current text alone, for the quotations the earlier wordings could have placed.
+		$old = array();
+		foreach ( (array) $res['quotes'] as $q ) {
+			if ( empty( $q['best'] ) || ! in_array( $q['status'], array( 'high', 'medium', 'low', 'conflict' ), true ) ) {
+				continue;
+			}
+			foreach ( AF_Service::editions( $q['best']['doc'] ) as $e ) {
+				if ( in_array( (int) $e['locator'], array_map( 'intval', $q['best']['locators'] ), true ) ) {
+					$old[ $q['hash'] ] = array( 'doc' => $q['best']['doc'], 'locator' => (int) $e['locator'], 'label' => isset( $e['label'] ) ? (string) $e['label'] : '' );
+				}
+			}
+		}
+		if ( $old ) {
+			$plain = $analyzer->analyze( wpautop( $content ), $tags, function ( $doc_id ) {
+				return AF_Service::load_index( $doc_id );
+			} );
+			$still = array();
+			foreach ( (array) $plain['quotes'] as $q ) {
+				if ( ! empty( $q['best'] ) && in_array( $q['status'], array( 'high', 'medium', 'low', 'conflict', 'cross_reference' ), true ) ) {
+					$still[ $q['hash'] ] = true;
+				}
+			}
+			$old = array_diff_key( $old, $still );
+		}
+
+		return self::flags_from( $res, $analyzer, $old );
 	}
 
 	/** "Donum veritatis 20": the document's name and the paragraph. A very long title (the Catechism's) gives its short code, "CCC 2267". */
@@ -120,7 +146,7 @@ class AF_Draft {
 	}
 
 	/** Pick the strong findings out of an analyzer result. Pure, so it can be tested. */
-	public static function flags_from( array $res, $analyzer = null ) {
+	public static function flags_from( array $res, $analyzer = null, array $old = array() ) {
 		$rows = AF_Graph::rows_from_result( $res );
 		$by_q = array();
 		foreach ( $rows as $r ) {
@@ -149,6 +175,9 @@ class AF_Draft {
 						'quote'  => (string) $q['excerpt'],
 						'found'  => array(),
 					);
+					if ( 'not_found' === $status ) {
+						$flag['detail'] = 'Is this a translation or a paraphrase? The words will not match the Vatican text if so.';
+					}
 					if ( 'conflict' === $status && ! empty( $q['best'] ) ) {
 						foreach ( $q['best']['locators'] as $loc ) {
 							$flag['found'][] = self::anchor_label( $q['best']['doc'], $loc );
@@ -196,6 +225,34 @@ class AF_Draft {
 				continue;
 			}
 			$flags[] = array( 'anchor' => $anchor, 'status' => 'not_in_registry', 'label' => 'Cited document not in Registry', 'quote' => (string) $q['excerpt'], 'found' => $found );
+		}
+		// Old wording: the words are an earlier wording of a paragraph, and the cite (if any) names that paragraph.
+		foreach ( (array) $res['quotes'] as $q ) {
+			if ( isset( $old[ $q['hash'] ] ) ) {
+				$o       = $old[ $q['hash'] ];
+				$flags[] = array(
+					'anchor' => self::anchor_label( $o['doc'], $o['locator'] ),
+					'status' => 'old_wording',
+					'label'  => 'Old wording',
+					'quote'  => (string) $q['excerpt'],
+					'found'  => array(),
+					'detail' => 'These words are an earlier wording of this paragraph' . ( '' !== $o['label'] ? ': ' . $o['label'] : '' ) . '. The current text differs.',
+				);
+			}
+		}
+		// Uncited: the words are in one of our documents, and nothing in the draft names a cite for them.
+		foreach ( (array) $res['quotes'] as $q ) {
+			if ( 'low' !== $q['status'] || empty( $q['best'] ) || ! empty( $q['typed'] ) || '' !== trim( (string) ( $q['cite'] ?? '' ) ) || isset( $old[ $q['hash'] ] ) ) {
+				continue;
+			}
+			$flags[] = array(
+				'anchor' => self::anchor_label( $q['best']['doc'], $q['best']['locators'][0] ) . ( count( $q['best']['locators'] ) > 1 ? ' (and ' . ( count( $q['best']['locators'] ) - 1 ) . ' more)' : '' ),
+				'status' => 'uncited',
+				'label'  => 'Uncited quotation',
+				'quote'  => (string) $q['excerpt'],
+				'found'  => array(),
+				'detail' => 'These words are in this paragraph, and no cite was found for them.',
+			);
 		}
 		$seen_q = array();
 		foreach ( (array) $res['quotes'] as $q ) {

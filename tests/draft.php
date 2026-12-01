@@ -24,14 +24,18 @@ $res = array( 'quotes' => array(
 
 $out = AF_Draft::flags_from( $res );
 check( 'all quotations counted', 7 === $out['checked'] );
-check( 'only the conflict and the not-found are flagged', 2 === count( $out['flags'] ), json_encode( $out['flags'] ) );
+$kinds = array_map( function ( $f ) { return $f['status']; }, $out['flags'] );
+sort( $kinds );
+check( 'the conflict, the not-found and the uncited quotation are flagged', array( 'conflict', 'not_found', 'uncited' ) === $kinds, json_encode( $kinds ) );
+check( 'an uncited quotation is headed by where its words are', 'uncited' === $out['flags'][2]['status'] && 'CCC 10' === $out['flags'][2]['anchor'] && 'Uncited quotation' === $out['flags'][2]['label'], json_encode( $out['flags'][2] ) );
+check( 'not found asks whether it is a translation or a paraphrase', false !== strpos( $out['flags'][1]['detail'], 'translation or a paraphrase' ) );
 check( 'a wrong cite is headed by its anchor and called "Wrong citation"', 'CCC 2267' === $out['flags'][0]['anchor'] && 'Wrong citation' === $out['flags'][0]['label'], json_encode( $out['flags'][0] ) );
 check( 'it says where the words are', array( 'CCC 2266' ) === $out['flags'][0]['found'], json_encode( $out['flags'][0] ) );
 check( 'words found nowhere are headed by the anchor and called "Cited text not found"', 'Laudato si’ 12' === $out['flags'][1]['anchor'] && 'Cited text not found' === $out['flags'][1]['label'] && array() === $out['flags'][1]['found'], json_encode( $out['flags'][1] ) );
 
 $res['translation'] = true;
 $out = AF_Draft::flags_from( $res );
-check( 'a translation is not compared', 1 === count( $out['flags'] ) && 'conflict' === $out['flags'][0]['status'] && '' !== $out['note'], json_encode( $out ) );
+check( 'a translation is not compared', 2 === count( $out['flags'] ) && 'conflict' === $out['flags'][0]['status'] && '' !== $out['note'], json_encode( $out ) );
 
 // A cite the plugin could not read as any citation: a document outside the registry, or a paragraph number the document does not have.
 class FakeAn { function names_in( $t ) { return false !== stripos( $t, 'laudato' ) ? array( 'laudato-si' ) : array(); } function doc_max( $id ) { return 246; } }
@@ -58,7 +62,10 @@ check( 'a cite for a document we do not have is "Cited document not in Registry"
 check( 'so is one whose words are found nowhere', isset( $by['Code of Canon Law 1055'] ) && 'Cited document not in Registry' === $by['Code of Canon Law 1055']['label'] && array() === $by['Code of Canon Law 1055']['found'] );
 check( 'a registry document with a paragraph it does not have', isset( $by['Laudato si 999'] ) && 'Cited paragraph does not exist' === $by['Laudato si 999']['label'] );
 check( 'a number past the last paragraph is flagged even when the words were placed by the document named', isset( $by['Laudato si 888'] ) );
-check( 'a footnote marker, ibid, a link, no cite, a year and an already-read cite are not flagged', 4 === count( $o2['flags'] ), json_encode( array_keys( $by ) ) );
+check( 'a footnote marker, ibid, a link, a year and an already-read cite are not flagged as cites (a quote with no cite is uncited)', 5 === count( $o2['flags'] ), json_encode( array_keys( $by ) ) );
+$oldq = q( 1, 'high', array( 'doc' => 'catechism', 'locators' => array( 2267 ), 'coverage' => 1 ), array( $t( 'catechism', 2267 ) ) );
+$o3 = AF_Draft::flags_from( array( 'quotes' => array( $oldq ), 'summary' => array(), 'post_id' => 0, 'translation' => false ), null, array( $oldq['hash'] => array( 'doc' => 'catechism', 'locator' => 2267, 'label' => 'second edition (1997)' ) ) );
+check( 'words that are an earlier wording are flagged as old wording', 1 === count( $o3['flags'] ) && 'Old wording' === $o3['flags'][0]['label'] && 'CCC 2267' === $o3['flags'][0]['anchor'], json_encode( $o3['flags'] ) );
 
 echo $fail ? "\n$fail FAILED\n" : "\nall passed\n";
 exit( $fail ? 1 : 0 );
