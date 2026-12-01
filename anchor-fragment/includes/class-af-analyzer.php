@@ -755,6 +755,16 @@ class AF_Analyzer {
 		return $this->cites( $text );
 	}
 
+	/** Ids of the registry documents a short text names ("Donum veritatis", "LS"). */
+	public function names_in( $text ) {
+		return $this->docs_in( $text );
+	}
+
+	/** The highest paragraph number a registry document has, or 0. */
+	public function doc_max( $id ) {
+		return isset( $this->docs[ $id ] ) ? (int) $this->docs[ $id ]['max'] : 0;
+	}
+
 	private function cites( $text ) {
 		$text  = self::strip_dates( $text );
 		// "Dei Verbum [DV] 7": a bracketed abbreviation between the name and the number is part of the cite.

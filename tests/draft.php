@@ -27,17 +27,36 @@ check( 'all quotations counted', 7 === $out['checked'] );
 check( 'only the conflict and the not-found are flagged', 2 === count( $out['flags'] ), json_encode( $out['flags'] ) );
 check( 'a wrong cite is headed by its anchor and called "Wrong citation"', 'CCC 2267' === $out['flags'][0]['anchor'] && 'Wrong citation' === $out['flags'][0]['label'], json_encode( $out['flags'][0] ) );
 check( 'it says where the words are', array( 'CCC 2266' ) === $out['flags'][0]['found'], json_encode( $out['flags'][0] ) );
-check( 'words found nowhere are headed by the anchor and called "Citation not found"', 'Laudato si’ 12' === $out['flags'][1]['anchor'] && 'Citation not found' === $out['flags'][1]['label'] && array() === $out['flags'][1]['found'], json_encode( $out['flags'][1] ) );
+check( 'words found nowhere are headed by the anchor and called "Cited text not found"', 'Laudato si’ 12' === $out['flags'][1]['anchor'] && 'Cited text not found' === $out['flags'][1]['label'] && array() === $out['flags'][1]['found'], json_encode( $out['flags'][1] ) );
 
 $res['translation'] = true;
 $out = AF_Draft::flags_from( $res );
 check( 'a translation is not compared', 1 === count( $out['flags'] ) && 'conflict' === $out['flags'][0]['status'] && '' !== $out['note'], json_encode( $out ) );
 
-// A cite for a document we do not have, on words that are in one of ours.
-$lowq = function ( $i, $cite ) { $x = q( $i, 'low', array( 'doc' => 'laudato-si', 'locators' => array( 7 ), 'coverage' => 1 ), array() ); $x['cite'] = $cite; return $x; };
-$res2 = array( 'quotes' => array( $lowq( 1, '(Veritatis Splendor 20)' ), $lowq( 2, '[1]' ), $lowq( 3, '' ), $lowq( 4, 'https://example.org/doc/20' ), $lowq( 5, 'Ibid.' ) ), 'summary' => array(), 'post_id' => 0, 'translation' => false );
-$o2 = AF_Draft::flags_from( $res2 );
-check( 'a cite we cannot read, on words found in our documents, is a wrong citation', 1 === count( $o2['flags'] ) && 'Veritatis Splendor 20' === $o2['flags'][0]['anchor'] && 'Wrong citation' === $o2['flags'][0]['label'] && array( 'Laudato si’ 7' ) === $o2['flags'][0]['found'], json_encode( $o2['flags'] ) );
+// A cite the plugin could not read as any citation: a document outside the registry, or a paragraph number the document does not have.
+class FakeAn { function names_in( $t ) { return false !== stripos( $t, 'laudato' ) ? array( 'laudato-si' ) : array(); } function doc_max( $id ) { return 246; } }
+$cq = function ( $i, $status, $cite, $best = true ) {
+	$x = q( $i, $status, $best ? array( 'doc' => 'laudato-si', 'locators' => array( 7 ), 'coverage' => 1 ) : null, array() );
+	$x['cite'] = $cite;
+	return $x;
+};
+$res2 = array( 'quotes' => array(
+	$cq( 1, 'low', '(Veritatis Splendor 20)' ),
+	$cq( 2, 'low', '[1]' ),
+	$cq( 3, 'low', '' ),
+	$cq( 4, 'low', 'https://example.org/doc/20' ),
+	$cq( 5, 'low', 'Ibid.' ),
+	$cq( 6, 'no_match', 'Code of Canon Law 1055', false ),
+	$cq( 7, 'low', 'Laudato si 999' ),
+	$cq( 8, 'low', 'Laudato si’, 2015' ),
+	$cq( 9, 'high', 'Veritatis Splendor 20' ),
+), 'summary' => array(), 'post_id' => 0, 'translation' => false );
+$o2 = AF_Draft::flags_from( $res2, new FakeAn() );
+$by = array(); foreach ( $o2['flags'] as $f ) { $by[ $f['anchor'] ] = $f; }
+check( 'a cite for a document we do not have is "Cited document not in Registry", with where the words are', isset( $by['Veritatis Splendor 20'] ) && 'Cited document not in Registry' === $by['Veritatis Splendor 20']['label'] && array( 'Laudato si’ 7' ) === $by['Veritatis Splendor 20']['found'], json_encode( $o2['flags'] ) );
+check( 'so is one whose words are found nowhere', isset( $by['Code of Canon Law 1055'] ) && 'Cited document not in Registry' === $by['Code of Canon Law 1055']['label'] && array() === $by['Code of Canon Law 1055']['found'] );
+check( 'a registry document with a paragraph it does not have', isset( $by['Laudato si 999'] ) && 'Cited paragraph does not exist' === $by['Laudato si 999']['label'] );
+check( 'a footnote marker, ibid, a link, no cite, a year and an already-read cite are not flagged', 3 === count( $o2['flags'] ), json_encode( array_keys( $by ) ) );
 
 echo $fail ? "\n$fail FAILED\n" : "\nall passed\n";
 exit( $fail ? 1 : 0 );

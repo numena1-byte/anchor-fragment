@@ -107,7 +107,7 @@ class AF_Draft {
 		$res['post_id']     = 0;
 		$res['translation'] = $translation;
 
-		return self::flags_from( $res );
+		return self::flags_from( $res, $analyzer );
 	}
 
 	/** "Donum veritatis 20": the document's name and the paragraph. A very long title (the Catechism's) gives its short code, "CCC 2267". */
@@ -120,7 +120,7 @@ class AF_Draft {
 	}
 
 	/** Pick the strong findings out of an analyzer result. Pure, so it can be tested. */
-	public static function flags_from( array $res ) {
+	public static function flags_from( array $res, $analyzer = null ) {
 		$rows = AF_Graph::rows_from_result( $res );
 		$by_q = array();
 		foreach ( $rows as $r ) {
@@ -145,7 +145,7 @@ class AF_Draft {
 					$flag            = array(
 						'anchor' => $anchor,
 						'status' => $status,
-						'label'  => 'conflict' === $status ? 'Wrong citation' : 'Citation not found',
+						'label'  => 'conflict' === $status ? 'Wrong citation' : 'Cited text not found',
 						'quote'  => (string) $q['excerpt'],
 						'found'  => array(),
 					);
@@ -158,27 +158,44 @@ class AF_Draft {
 				}
 			}
 		}
-		// A quotation whose words are in one of our documents, with a cite that the plugin could not read as any of them
-		// ("Veritatis splendor 20": a document we do not have): the cite is probably for another document, or wrong.
+		// A quotation with a cite that the plugin could not read as a citation of any document it has. The cite is either
+		// for a document outside the registry, or names a registry document with a paragraph number it does not have.
 		foreach ( (array) $res['quotes'] as $q ) {
 			$cite = isset( $q['cite'] ) ? trim( (string) $q['cite'] ) : '';
-			if ( 'low' !== $q['status'] || ! empty( $q['typed'] ) || empty( $q['best'] ) || '' === $cite ) {
+			if ( ! in_array( $q['status'], array( 'low', 'no_match', 'partial', 'out_of_scope' ), true ) || ! empty( $q['typed'] ) || '' === $cite ) {
 				continue;
 			}
 			if ( ! preg_match( '/\p{L}{3}/u', $cite ) || ! preg_match( '/\d/', $cite ) || preg_match( '#https?://#i', $cite ) ) {
 				continue;
 			}
-			$found = array();
-			foreach ( $q['best']['locators'] as $loc ) {
-				$found[] = self::anchor_label( $q['best']['doc'], $loc );
+			$anchor = trim( preg_replace( '/^[\s(\[\x{2014}\x{2013}-]+|[\s)\].,;]+$/u', '', $cite ) );
+			$found  = array();
+			if ( ! empty( $q['best'] ) && 'low' === $q['status'] ) {
+				foreach ( $q['best']['locators'] as $loc ) {
+					$found[] = self::anchor_label( $q['best']['doc'], $loc );
+				}
 			}
-			$flags[] = array(
-				'anchor' => trim( preg_replace( '/^[\s(\[\x{2014}\x{2013}-]+|[\s)\].,;]+$/u', '', $cite ) ),
-				'status' => 'conflict',
-				'label'  => 'Wrong citation',
-				'quote'  => (string) $q['excerpt'],
-				'found'  => $found,
-			);
+			$named = $analyzer ? $analyzer->names_in( $cite ) : array();
+			if ( $named ) {
+				// A registry document with a number it does not have. A year ("Laudato si’, 2015") is not a paragraph number.
+				$top = 0;
+				foreach ( $named as $id ) {
+					$top = max( $top, $analyzer->doc_max( $id ) );
+				}
+				$nums = array();
+				preg_match_all( '/(?<!\d)\d{1,4}(?!\d)/', $cite, $nm );
+				foreach ( $nm[0] as $n ) {
+					if ( (int) $n > $top && ! ( (int) $n >= 1500 && (int) $n <= 2100 ) ) {
+						$nums[] = (int) $n;
+					}
+				}
+				if ( ! $nums ) {
+					continue;
+				}
+				$flags[] = array( 'anchor' => $anchor, 'status' => 'no_paragraph', 'label' => 'Cited paragraph does not exist', 'quote' => (string) $q['excerpt'], 'found' => $found );
+				continue;
+			}
+			$flags[] = array( 'anchor' => $anchor, 'status' => 'not_in_registry', 'label' => 'Cited document not in Registry', 'quote' => (string) $q['excerpt'], 'found' => $found );
 		}
 		$seen_q = array();
 		foreach ( (array) $res['quotes'] as $q ) {
