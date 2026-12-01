@@ -49,6 +49,7 @@ $res2 = array( 'quotes' => array(
 	$cq( 6, 'no_match', 'Code of Canon Law 1055', false ),
 	$cq( 7, 'low', 'Laudato si 999' ),
 	$cq( 8, 'low', 'Laudato si’, 2015' ),
+	$cq( 10, 'medium', 'Laudato si 888' ),
 	$cq( 9, 'high', 'Veritatis Splendor 20' ),
 ), 'summary' => array(), 'post_id' => 0, 'translation' => false );
 $o2 = AF_Draft::flags_from( $res2, new FakeAn() );
@@ -56,7 +57,8 @@ $by = array(); foreach ( $o2['flags'] as $f ) { $by[ $f['anchor'] ] = $f; }
 check( 'a cite for a document we do not have is "Cited document not in Registry", with where the words are', isset( $by['Veritatis Splendor 20'] ) && 'Cited document not in Registry' === $by['Veritatis Splendor 20']['label'] && array( 'Laudato si’ 7' ) === $by['Veritatis Splendor 20']['found'], json_encode( $o2['flags'] ) );
 check( 'so is one whose words are found nowhere', isset( $by['Code of Canon Law 1055'] ) && 'Cited document not in Registry' === $by['Code of Canon Law 1055']['label'] && array() === $by['Code of Canon Law 1055']['found'] );
 check( 'a registry document with a paragraph it does not have', isset( $by['Laudato si 999'] ) && 'Cited paragraph does not exist' === $by['Laudato si 999']['label'] );
-check( 'a footnote marker, ibid, a link, no cite, a year and an already-read cite are not flagged', 3 === count( $o2['flags'] ), json_encode( array_keys( $by ) ) );
+check( 'a number past the last paragraph is flagged even when the words were placed by the document named', isset( $by['Laudato si 888'] ) );
+check( 'a footnote marker, ibid, a link, no cite, a year and an already-read cite are not flagged', 4 === count( $o2['flags'] ), json_encode( array_keys( $by ) ) );
 
 echo $fail ? "\n$fail FAILED\n" : "\nall passed\n";
 exit( $fail ? 1 : 0 );

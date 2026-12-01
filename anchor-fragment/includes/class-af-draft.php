@@ -162,7 +162,7 @@ class AF_Draft {
 		// for a document outside the registry, or names a registry document with a paragraph number it does not have.
 		foreach ( (array) $res['quotes'] as $q ) {
 			$cite = isset( $q['cite'] ) ? trim( (string) $q['cite'] ) : '';
-			if ( ! in_array( $q['status'], array( 'low', 'no_match', 'partial', 'out_of_scope' ), true ) || ! empty( $q['typed'] ) || '' === $cite ) {
+			if ( ! in_array( $q['status'], array( 'low', 'medium', 'no_match', 'partial', 'out_of_scope' ), true ) || ! empty( $q['typed'] ) || '' === $cite ) {
 				continue;
 			}
 			if ( ! preg_match( '/\p{L}{3}/u', $cite ) || ! preg_match( '/\d/', $cite ) || preg_match( '#https?://#i', $cite ) ) {
