@@ -85,22 +85,29 @@ class AF_Draft {
 			$all[ $k ] = $answer;
 		}
 		update_post_meta( (int) $post_id, self::META, $all );
+		if ( '' === $answer ) {
+			self::apply_one( $post_id, $hash, $doc, $loc, '' ); // undo in the graph too
+		}
 		self::apply_answers( $post_id );
 		return array( 'answer' => $answer, 'key' => $k );
 	}
 
 	/** Carry the answers over to the graph, for the quotations it already has (called again each time a post is matched). */
 	public static function apply_answers( $post_id ) {
-		global $wpdb;
 		foreach ( self::answers( $post_id ) as $k => $ans ) {
 			list( $hash, $doc, $loc ) = array_pad( explode( '|', (string) $k ), 3, '' );
-			$row = $wpdb->get_row(
-				$wpdb->prepare( 'SELECT quote_ord FROM ' . AF_Graph::table() . " WHERE post_id = %d AND quote_hash = %s AND doc = %s AND loc_num = %d AND basis = 'typed' LIMIT 1", (int) $post_id, $hash, $doc, (int) $loc ),
-				ARRAY_A
-			);
-			if ( $row ) {
-				AF_Fix::set_state( (int) $post_id, $hash, (int) $row['quote_ord'], 'yes' === $ans ? 'ok' : 'reject' );
-			}
+			self::apply_one( $post_id, $hash, $doc, (int) $loc, $ans );
+		}
+	}
+
+	private static function apply_one( $post_id, $hash, $doc, $loc, $ans ) {
+		global $wpdb;
+		$row = $wpdb->get_row(
+			$wpdb->prepare( 'SELECT quote_ord FROM ' . AF_Graph::table() . " WHERE post_id = %d AND quote_hash = %s AND doc = %s AND loc_num = %d AND basis = 'typed' LIMIT 1", (int) $post_id, $hash, $doc, (int) $loc ),
+			ARRAY_A
+		);
+		if ( $row ) {
+			AF_Fix::set_state( (int) $post_id, $hash, (int) $row['quote_ord'], '' === $ans ? '' : ( 'yes' === $ans ? 'ok' : 'reject' ) );
 		}
 	}
 
