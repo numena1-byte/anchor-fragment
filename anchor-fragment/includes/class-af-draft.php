@@ -110,11 +110,19 @@ class AF_Draft {
 		return self::flags_from( $res );
 	}
 
+	/** "Donum veritatis 20": the document's name and the paragraph. A very long title (the Catechism's) gives its short code, "CCC 2267". */
+	public static function anchor_label( $doc, $loc ) {
+		$reg   = AF_Service::registry();
+		$title = isset( $reg[ $doc ]['title'] ) ? (string) $reg[ $doc ]['title'] : (string) $doc;
+		$short = isset( $reg[ $doc ]['short'] ) ? (string) $reg[ $doc ]['short'] : '';
+		$name  = ( mb_strlen( $title ) > 28 && '' !== $short ) ? $short : $title;
+		return $name . ' ' . $loc;
+	}
+
 	/** Pick the strong findings out of an analyzer result. Pure, so it can be tested. */
 	public static function flags_from( array $res ) {
-		$reg   = AF_Service::registry();
-		$rows  = AF_Graph::rows_from_result( $res );
-		$by_q  = array();
+		$rows = AF_Graph::rows_from_result( $res );
+		$by_q = array();
 		foreach ( $rows as $r ) {
 			if ( in_array( $r['status'], array( 'conflict', 'not_found' ), true ) && 'typed' === $r['basis'] ) {
 				$by_q[ $r['quote_ord'] ][ $r['status'] ][] = $r;
@@ -125,36 +133,46 @@ class AF_Draft {
 			if ( empty( $by_q[ $q['i'] ] ) ) {
 				continue;
 			}
-			$title_of = function ( $doc ) use ( $reg ) {
-				return isset( $reg[ $doc ]['title'] ) ? $reg[ $doc ]['title'] : $doc;
-			};
 			foreach ( $by_q[ $q['i'] ] as $status => $list ) {
-				$cited = array();
+				// One finding for each paragraph the author cited, headed by that cite.
+				$seen = array();
 				foreach ( $list as $r ) {
-					$cited[] = AF_Quote::label( $title_of( $r['doc'] ), $r['loc_num'] );
-				}
-				$cited = array_values( array_unique( $cited ) );
-				$flag  = array(
-					'quote'  => (string) $q['excerpt'],
-					'status' => $status,
-					'cited'  => $cited,
-					'found'  => array(),
-				);
-				if ( 'conflict' === $status && ! empty( $q['best'] ) ) {
-					foreach ( $q['best']['locators'] as $loc ) {
-						$flag['found'][] = AF_Quote::label( $title_of( $q['best']['doc'] ), $loc );
+					$anchor = self::anchor_label( $r['doc'], $r['loc_num'] );
+					if ( isset( $seen[ $anchor ] ) ) {
+						continue;
 					}
-					$flag['message'] = 'Cited as ' . implode( '; ', $cited ) . ', but those words are in ' . implode( '; ', $flag['found'] ) . '.';
-				} else {
-					$flag['message'] = 'Cited as ' . implode( '; ', $cited ) . ', but those words are not in that document.';
+					$seen[ $anchor ] = true;
+					$flag            = array(
+						'anchor' => $anchor,
+						'status' => $status,
+						'label'  => 'conflict' === $status ? 'Wrong citation' : 'Citation not found',
+						'quote'  => (string) $q['excerpt'],
+						'found'  => array(),
+					);
+					if ( 'conflict' === $status && ! empty( $q['best'] ) ) {
+						foreach ( $q['best']['locators'] as $loc ) {
+							$flag['found'][] = self::anchor_label( $q['best']['doc'], $loc );
+						}
+					}
+					$flags[] = $flag;
 				}
-				$flags[] = $flag;
 			}
+		}
+		$seen_q = array();
+		foreach ( (array) $res['quotes'] as $q ) {
+			$seen_q[] = array(
+				'quote'  => mb_substr( (string) $q['excerpt'], 0, 60 ),
+				'status' => $q['status'],
+				'typed'  => array_map( function ( $t ) {
+					return ( isset( $t['doc'] ) ? $t['doc'] : '?' ) . ' ' . implode( ',', (array) ( $t['loc'] ?? array() ) ) . ( ! empty( $t['soft'] ) ? ' soft' : '' ) . ( isset( $t['attached'] ) && ! $t['attached'] ? ' unattached' : '' ) . ( isset( $t['indexed'] ) && ! $t['indexed'] ? ' unindexed' : '' );
+				}, (array) ( $q['typed'] ?? array() ) ),
+			);
 		}
 		return array(
 			'checked' => count( (array) $res['quotes'] ),
 			'flags'   => $flags,
 			'note'    => ! empty( $res['translation'] ) ? 'This draft looks like a translation, so wording is not compared.' : '',
+			'seen'    => $seen_q,
 		);
 	}
 }

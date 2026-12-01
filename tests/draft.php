@@ -4,7 +4,7 @@ $GLOBALS['af_plugin_dir'] = $argv[1];
 require __DIR__ . '/stubs.php';
 foreach ( array( 'parser', 'quote', 'graph' ) as $f ) { require AF_DIR . "includes/class-af-$f.php"; }
 function add_action() {} function register_rest_route() {}
-class AF_Service { static function registry() { return array( 'catechism' => array( 'title' => 'Catechism' ), 'laudato-si' => array( 'title' => 'Laudato si’' ) ); } }
+class AF_Service { static function registry() { return array( 'catechism' => array( 'title' => 'Catechism of the Catholic Church', 'short' => 'CCC' ), 'laudato-si' => array( 'title' => 'Laudato si’', 'short' => 'LS' ) ); } }
 require AF_DIR . 'includes/class-af-draft.php';
 
 function q( $i, $status, $best, $typed ) {
@@ -25,8 +25,9 @@ $res = array( 'quotes' => array(
 $out = AF_Draft::flags_from( $res );
 check( 'all quotations counted', 7 === $out['checked'] );
 check( 'only the conflict and the not-found are flagged', 2 === count( $out['flags'] ), json_encode( $out['flags'] ) );
-check( 'conflict says where the words are', false !== strpos( $out['flags'][0]['message'], 'no. 2266' ) && false !== strpos( $out['flags'][0]['message'], 'no. 2267' ), $out['flags'][0]['message'] );
-check( 'not found names the cited paragraph', 'not_found' === $out['flags'][1]['status'] && false !== strpos( $out['flags'][1]['message'], 'no. 12' ), $out['flags'][1]['message'] );
+check( 'a wrong cite is headed by its anchor and called "Wrong citation"', 'CCC 2267' === $out['flags'][0]['anchor'] && 'Wrong citation' === $out['flags'][0]['label'], json_encode( $out['flags'][0] ) );
+check( 'it says where the words are', array( 'CCC 2266' ) === $out['flags'][0]['found'], json_encode( $out['flags'][0] ) );
+check( 'words found nowhere are headed by the anchor and called "Citation not found"', 'Laudato si’ 12' === $out['flags'][1]['anchor'] && 'Citation not found' === $out['flags'][1]['label'] && array() === $out['flags'][1]['found'], json_encode( $out['flags'][1] ) );
 
 $res['translation'] = true;
 $out = AF_Draft::flags_from( $res );

@@ -46,12 +46,21 @@
 			ul.style.cssText = 'margin:0 0 .5em 1.2em;list-style:disc';
 			r.flags.forEach( function ( f ) {
 				var li = document.createElement( 'li' );
-				li.style.marginBottom = '.6em';
-				var q = document.createElement( 'em' );
-				q.textContent = '“' + f.quote + '…”';
-				li.appendChild( q );
+				li.style.marginBottom = '.7em';
+				var h = document.createElement( 'strong' );
+				h.textContent = f.anchor;
+				li.appendChild( h );
+				li.appendChild( document.createTextNode( ' \u2014 ' + f.label ) );
 				li.appendChild( document.createElement( 'br' ) );
-				li.appendChild( document.createTextNode( f.message ) );
+				var q = document.createElement( 'em' );
+				q.textContent = '\u201C' + f.quote + '\u2026\u201D';
+				li.appendChild( q );
+				if ( f.found && f.found.length ) {
+					var w = document.createElement( 'div' );
+					w.style.cssText = 'color:#646970;margin-top:.2em';
+					w.textContent = 'Those words are in ' + f.found.join( '; ' ) + '.';
+					li.appendChild( w );
+				}
 				ul.appendChild( li );
 			} );
 			nodes.push( ul );
