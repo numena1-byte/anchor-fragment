@@ -298,7 +298,13 @@ class AF_Draft {
 		// for a document outside the registry, or names a registry document with a paragraph number it does not have.
 		foreach ( (array) $res['quotes'] as $q ) {
 			$cite = isset( $q['cite'] ) ? trim( (string) $q['cite'] ) : '';
-			if ( ! in_array( $q['status'], array( 'low', 'medium', 'no_match', 'partial', 'out_of_scope' ), true ) || ! empty( $q['typed'] ) || '' === $cite ) {
+			$attached = false;
+			foreach ( (array) ( $q['typed'] ?? array() ) as $t ) {
+				if ( ! isset( $t['attached'] ) || $t['attached'] ) {
+					$attached = true;
+				}
+			}
+			if ( ! in_array( $q['status'], array( 'low', 'medium', 'no_match', 'partial', 'out_of_scope' ), true ) || $attached || '' === $cite ) {
 				continue;
 			}
 			if ( ! preg_match( '/\p{L}{2}/u', $cite ) || ! preg_match( '/\d/', $cite ) || preg_match( '#https?://#i', $cite ) ) {
@@ -319,7 +325,7 @@ class AF_Draft {
 					$top = max( $top, $analyzer->doc_max( $id ) );
 				}
 				$nums = array();
-				preg_match_all( '/(?<!\d)\d{1,4}(?!\d)/', $cite, $nm );
+				preg_match_all( '/(?<!\d)\d{1,6}(?!\d)/', $cite, $nm );
 				foreach ( $nm[0] as $n ) {
 					if ( (int) $n > $top && ! ( (int) $n >= 1500 && (int) $n <= 2100 ) ) {
 						$nums[] = (int) $n;

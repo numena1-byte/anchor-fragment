@@ -56,14 +56,17 @@ $res2 = array( 'quotes' => array(
 	$cq( 8, 'low', 'Laudato si’, 2015' ),
 	$cq( 10, 'medium', 'Laudato si 888' ),
 	$cq( 9, 'high', 'Veritatis Splendor 20' ),
+	$cq( 11, 'partial', 'Laudato si 99999', false ),
 ), 'summary' => array(), 'post_id' => 0, 'translation' => false );
+$res2['quotes'][ count( $res2['quotes'] ) - 1 ]['typed'] = array( array( 'doc' => 'amoris-laetitia', 'loc' => array( 302 ), 'indexed' => true, 'attached' => false ) );
 $o2 = AF_Draft::flags_from( $res2, new FakeAn() );
 $by = array(); foreach ( $o2['flags'] as $f ) { $by[ $f['anchor'] ] = $f; }
 check( 'a cite for a document we do not have is "Cited document not in Registry", with where the words are', isset( $by['Veritatis Splendor 20'] ) && 'Cited document not in Registry' === $by['Veritatis Splendor 20']['label'] && array( 'Laudato si’ 7' ) === $by['Veritatis Splendor 20']['found'], json_encode( $o2['flags'] ) );
+check( 'a cite of its own is still checked when the only cite read is one borrowed from the text before it', isset( $by['Laudato si 99999'] ) && 'Cited paragraph does not exist' === $by['Laudato si 99999']['label'], json_encode( $o2['flags'] ) );
 check( 'so is one whose words are found nowhere', isset( $by['Code of Canon Law 1055'] ) && 'Cited document not in Registry' === $by['Code of Canon Law 1055']['label'] && array() === $by['Code of Canon Law 1055']['found'] );
 check( 'a registry document with a paragraph it does not have', isset( $by['Laudato si 999'] ) && 'Cited paragraph does not exist' === $by['Laudato si 999']['label'] );
 check( 'a number past the last paragraph is flagged even when the words were placed by the document named', isset( $by['Laudato si 888'] ) );
-check( 'a footnote marker, ibid, a link, a year and an already-read cite are not flagged as cites (a quote with no cite is uncited)', 5 === count( $o2['flags'] ), json_encode( array_keys( $by ) ) );
+check( 'a footnote marker, ibid, a link, a year and an already-read cite are not flagged as cites (a quote with no cite is uncited)', 6 === count( $o2['flags'] ), json_encode( array_keys( $by ) ) );
 $oldq = q( 1, 'high', array( 'doc' => 'catechism', 'locators' => array( 2267 ), 'coverage' => 1 ), array( $t( 'catechism', 2267 ) ) );
 $o3 = AF_Draft::flags_from( array( 'quotes' => array( $oldq ), 'summary' => array(), 'post_id' => 0, 'translation' => false ), null, array( $oldq['hash'] => array( 'doc' => 'catechism', 'locator' => 2267, 'label' => 'second edition (1997)' ) ) );
 check( 'words that are an earlier wording are flagged as old wording', 1 === count( $o3['flags'] ) && 'Old wording' === $o3['flags'][0]['label'] && 'CCC 2267' === $o3['flags'][0]['anchor'], json_encode( $o3['flags'] ) );
