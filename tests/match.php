@@ -427,6 +427,21 @@ $an_c = new AF_Analyzer( array( 'catechism' => array( 'id' => 'catechism', 'titl
 $r_c = $an_c->analyze( '<p>It says, “' . $bread . '” (Compendium of the CCC 176).</p><p>Then, “' . $bread . '” (CCC 176).</p>', array(), function () { return null; } );
 check( '17t "(Compendium of the CCC 176)" cites nothing in the Catechism, "(CCC 176)" does', empty( $r_c['quotes'][0]['typed'] ) && ! empty( $r_c['quotes'][1]['typed'] ), json_encode( array( $r_c['quotes'][0]['typed'], $r_c['quotes'][1]['typed'] ?? null ) ) );
 
+// A dash cite in the same paragraph as the quotation, after the closing quotation mark (0.19.0).
+$tdq = $doc_a[2];
+$q = run1( $an, $get, '<blockquote><p>“' . $tdq . '” — TD #3</p></blockquote>' );
+check( '18a a dash cite after the closing mark is the quotation\'s own cite', 'high' === $q[0]['status'] && array( 3 ) === $q[0]['best']['locators'] && true === $q[0]['typed'][0]['attached'], json_encode( $q[0] ) );
+$q = run1( $an, $get, '<blockquote><p>“' . $tdq . '”. — Test Document 5</p></blockquote>' );
+check( '18b with a full stop before the dash, a wrong paragraph is a conflict', 'conflict' === $q[0]['status'], json_encode( $q[0] ) );
+$q = run1( $an, $get, '<blockquote><p>“' . $tdq . '” — BL #303</p></blockquote>' );
+check( '18c a document we do not have is kept as the cite, not read as a paragraph of ours', 'BL #303' === trim( $q[0]['cite'], '() ' ) && empty( $q[0]['typed'] ), json_encode( $q[0] ) );
+$q = run1( $an, $get, '<blockquote><p>“' . $tdq . '” — in 1965</p></blockquote>' );
+check( '18d "— in 1965" after the quotation is read as a cite only by its shape, and names no document of ours', empty( $q[0]['typed'] ) );
+$q = run1( $an, $get, '<blockquote><p>' . $tdq . ' — TD #3</p></blockquote>' );
+check( '18e without a closing quotation mark a dash is not read as a cite', empty( $q[0]['cite'] ) || '' === trim( $q[0]['cite'] ), json_encode( $q[0] ) );
+$q = run1( $an, $get, '<blockquote><p>“' . $tdq . ' — and more besides, said the old man.”</p></blockquote>' );
+check( '18f a dash inside the quotation is left alone', empty( $q[0]['typed'] ), json_encode( $q[0] ) );
+
 // Quotations inserted by the plugin carry the paragraph they are meant to be.
 $tdp4 = $doc_a[3];
 $mk   = function ( $doc, $loc, $text ) { return '<blockquote class="af-quote" data-af-doc="' . $doc . '" data-af-locator="' . $loc . '"><p>' . $text . '</p><footer class="af-quote__source">&mdash; <cite><a href="https://x.example/">Some Title, no. ' . $loc . '</a></cite></footer></blockquote>'; };
