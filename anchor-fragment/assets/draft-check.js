@@ -36,7 +36,9 @@
 
 	function render( r ) {
 		var nodes = [];
-		if ( ! r.checked ) {
+		if ( ! r.checked && r.note ) {
+			// Nothing was checked, and the note says why (the draft is too long): do not claim there are no quotations.
+		} else if ( ! r.checked ) {
 			nodes.push( p( 'No quotations found in this draft yet.' ) );
 		} else if ( ! r.flags.length ) {
 			nodes.push( p( 'Checked ' + r.checked + ' quotation' + ( 1 === r.checked ? '' : 's' ) + ': no citation problems found.' ) );
