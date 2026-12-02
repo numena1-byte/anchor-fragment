@@ -226,9 +226,26 @@ class AF_Draft {
 	/** Pick the strong findings out of an analyzer result. Pure, so it can be tested. */
 	public static function flags_from( array $res, $analyzer = null, array $old = array(), array $answers = array() ) {
 		$rows = AF_Graph::rows_from_result( $res );
+		// The cites the author wrote for each quotation, not the guesses made from the quotation before it.
+		$firm   = array();
+		$qstat = array();
+		foreach ( (array) $res['quotes'] as $q ) {
+			$qstat[ $q['i'] ] = $q['status'];
+			foreach ( (array) ( $q['typed'] ?? array() ) as $t ) {
+				if ( empty( $t['soft'] ) && ! empty( $t['doc'] ) ) {
+					foreach ( (array) $t['loc'] as $l ) {
+						$firm[ $q['i'] ][ $t['doc'] . '|' . (int) $l ] = true;
+					}
+				}
+			}
+		}
 		$by_q = array();
 		foreach ( $rows as $r ) {
 			if ( in_array( $r['status'], array( 'conflict', 'not_found' ), true ) && 'typed' === $r['basis'] ) {
+				// A quotation too short to place is not "not found", and a cite that was only guessed is not the author's.
+				if ( 'too_short' === ( $qstat[ $r['quote_ord'] ] ?? '' ) || empty( $firm[ $r['quote_ord'] ][ $r['doc'] . '|' . (int) $r['loc_num'] ] ) ) {
+					continue;
+				}
 				$by_q[ $r['quote_ord'] ][ $r['status'] ][] = $r;
 			}
 		}
@@ -327,7 +344,21 @@ class AF_Draft {
 		}
 		// Uncited: the words are in one of our documents, and nothing in the draft names a cite for them.
 		foreach ( (array) $res['quotes'] as $q ) {
-			if ( 'low' !== $q['status'] || empty( $q['best'] ) || ! empty( $q['typed'] ) || '' !== trim( (string) ( $q['cite'] ?? '' ) ) || isset( $old[ $q['hash'] ] ) ) {
+			if ( empty( $q['best'] ) || '' !== trim( (string) ( $q['cite'] ?? '' ) ) || isset( $old[ $q['hash'] ] ) ) {
+				continue;
+			}
+			// No cite of its own: nothing typed at all, or only guesses carried over from the quotation before it that the words do not bear out.
+			$own = false;
+			foreach ( (array) ( $q['typed'] ?? array() ) as $t ) {
+				if ( empty( $t['soft'] ) ) {
+					$own = true;
+				}
+			}
+			if ( $own || ! in_array( $q['status'], array( 'low', 'conflict' ), true ) ) {
+				continue;
+			}
+			// A footnote or note marker right after it ("[1]") means the cite is in a note this check cannot see.
+			if ( preg_match( '/^[\s\x{2019}"\x{201D}]*(?:\[\s*\d{1,3}\s*\]|\(\s*\d{1,3}\s*\)|\x{00B9}|\x{00B2}|\x{00B3})/u', (string) ( $q['around']['after'] ?? '' ) ) ) {
 				continue;
 			}
 			$flags[] = array(
@@ -345,6 +376,7 @@ class AF_Draft {
 				'quote'  => mb_substr( (string) $q['excerpt'], 0, 60 ),
 				'status' => $q['status'],
 				'cite'   => isset( $q['cite'] ) ? $q['cite'] : '',
+				'after'  => mb_substr( (string) ( $q['around']['after'] ?? '' ), 0, 40 ),
 				'typed'  => array_map( function ( $t ) {
 					return ( isset( $t['doc'] ) ? $t['doc'] : '?' ) . ' ' . implode( ',', (array) ( $t['loc'] ?? array() ) ) . ( ! empty( $t['soft'] ) ? ' soft' : '' ) . ( isset( $t['attached'] ) && ! $t['attached'] ? ' unattached' : '' ) . ( isset( $t['indexed'] ) && ! $t['indexed'] ? ' unindexed' : '' );
 				}, (array) ( $q['typed'] ?? array() ) ),
