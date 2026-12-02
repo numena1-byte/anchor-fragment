@@ -79,14 +79,17 @@
 		return r;
 	}
 	// The flag's words: the start of the quotation, and its cite (the one at or after the quotation, if there are several).
-	function findRanges( tm, doc, f ) {
+	function findRanges( tm, doc, f, used ) {
 		var found = [], qi = -1;
 		var q = normText( f.quote || '' );
+		used = used || {};
 		[ q, q.slice( 0, 60 ), q.slice( 0, 30 ) ].some( function ( needle ) {
 			if ( needle.length < 12 ) { return false; }
 			var i = tm.str.indexOf( needle );
+			while ( i >= 0 && used[ i ] ) { i = tm.str.indexOf( needle, i + 1 ); } // the same words twice: the next one
 			if ( i < 0 ) { return false; }
 			qi = i;
+			used[ i ] = true;
 			found.push( rangeFor( tm, doc, i, needle.length ) );
 			return true;
 		} );
@@ -116,15 +119,15 @@
 			st.textContent = '::highlight(af-flag){background-color:#fcf0b0;text-decoration:underline wavy #d63638;}';
 			doc.head.appendChild( st );
 		}
-		var tm = textMap( doc.body ), all = [];
-		flags.forEach( function ( f ) { all = all.concat( findRanges( tm, doc, f ) ); } );
+		var tm = textMap( doc.body ), all = [], used = {};
+		flags.forEach( function ( f ) { f.__r = findRanges( tm, doc, f, used ); all = all.concat( f.__r ); } );
 		if ( all.length ) { w.CSS.highlights.set( 'af-flag', new w.Highlight( ...all ) ); }
 	}
 	// Scroll to a problem in the editor and select its words.
 	function showInEditor( f ) {
 		var ed = visualEditor();
 		if ( ed ) {
-			var doc = ed.getDoc(), r = findRanges( textMap( doc.body ), doc, f )[ 0 ];
+			var doc = ed.getDoc(), r = f.__r && f.__r[ 0 ] && f.__r[ 0 ].startContainer.isConnected ? f.__r[ 0 ] : findRanges( textMap( doc.body ), doc, f )[ 0 ];
 			if ( r ) {
 				var el = r.startContainer.parentElement;
 				if ( el && el.scrollIntoView ) { el.scrollIntoView( { block: 'center', behavior: 'smooth' } ); }
@@ -170,7 +173,7 @@
 				li.appendChild( document.createTextNode( ' \u2014 ' + f.label ) );
 				li.appendChild( document.createElement( 'br' ) );
 				var q = document.createElement( 'em' );
-				q.textContent = '\u201C' + f.quote + '\u2026\u201D';
+				q.textContent = '\u201C' + f.quote.replace( /^[\u201C"]/, '' ) + '\u2026\u201D';
 				li.appendChild( q );
 				if ( f.ask ) {
 					var ask = document.createElement( 'div' );
