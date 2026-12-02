@@ -301,7 +301,7 @@ class AF_Draft {
 			if ( ! in_array( $q['status'], array( 'low', 'medium', 'no_match', 'partial', 'out_of_scope' ), true ) || ! empty( $q['typed'] ) || '' === $cite ) {
 				continue;
 			}
-			if ( ! preg_match( '/\p{L}{3}/u', $cite ) || ! preg_match( '/\d/', $cite ) || preg_match( '#https?://#i', $cite ) ) {
+			if ( ! preg_match( '/\p{L}{2}/u', $cite ) || ! preg_match( '/\d/', $cite ) || preg_match( '#https?://#i', $cite ) ) {
 				continue;
 			}
 			$anchor = trim( preg_replace( '/^[\s(\[\x{2014}\x{2013}-]+|[\s)\].,;]+$/u', '', $cite ) );
