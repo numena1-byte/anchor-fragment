@@ -83,6 +83,10 @@ $o4 = AF_Draft::flags_from( array( 'quotes' => array( $sc, $sn, $st, $sl ), 'sum
 $k4 = array_map( function ( $f ) { return $f['status'] . ':' . $f['anchor']; }, $o4['flags'] );
 check( 'a guessed cite that the words do not bear out makes it an uncited quotation, not a wrong citation', array( 'uncited:CCC 2267' ) === $k4, json_encode( $k4 ) );
 check( 'a quotation too short to place is not "not found", a guessed cite on unmatched words says nothing, and a note marker means the cite is in a note', 1 === count( $o4['flags'] ) );
+$o5 = AF_Draft::flags_from( array( 'quotes' => array( $sl ), 'summary' => array(), 'post_id' => 0, 'translation' => false, 'has_notes' => true ) );
+$sl2 = $sl; $sl2['around']['after'] = '';
+$o6 = AF_Draft::flags_from( array( 'quotes' => array( $sl2 ), 'summary' => array(), 'post_id' => 0, 'translation' => false, 'has_notes' => true ) );
+check( 'with note markers in the draft an uncited quotation says a cite in a note cannot be seen', 1 === count( $o6['flags'] ) && false !== strpos( $o6['flags'][0]['detail'], 'cite in a note cannot be seen' ), json_encode( $o6['flags'] ) );
 
 echo $fail ? "\n$fail FAILED\n" : "\nall passed\n";
 exit( $fail ? 1 : 0 );

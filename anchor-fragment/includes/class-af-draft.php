@@ -182,6 +182,8 @@ class AF_Draft {
 		} );
 		$res['post_id']     = 0;
 		$res['translation'] = $translation;
+		// Note markers in the draft ([1], a superscript number): a cite may be in a note, which this check cannot see.
+		$res['has_notes'] = (bool) preg_match( '/<sup\b|\[\s*\^?\d{1,3}\s*\]|\x{00B9}|\x{00B2}|\x{00B3}/u', $content );
 
 		// Words that match only an earlier wording of a paragraph (the Catechism's no. 2267 before 2018): ask again against the
 		// current text alone, for the quotations the earlier wordings could have placed.
@@ -367,7 +369,7 @@ class AF_Draft {
 				'label'  => 'Uncited quotation',
 				'quote'  => (string) $q['excerpt'],
 				'found'  => array(),
-				'detail' => 'These words are in this paragraph, and no cite was found for them.',
+				'detail' => 'These words are in this paragraph, and no cite was found for them.' . ( ! empty( $res['has_notes'] ) ? ' This draft has note markers: a cite in a note cannot be seen here.' : '' ),
 			);
 		}
 		$seen_q = array();
