@@ -34,6 +34,117 @@
 		return n;
 	}
 
+	/* Marking flagged text in the editor. Uses the CSS Custom Highlight API in the visual editor's own document, so the
+	   post's HTML is never touched (nothing is added to the content, nothing can be saved by accident). Where the browser
+	   lacks it, the text is only selected when its problem is clicked. */
+	var STYLE_ID = 'af-draft-highlight-style';
+	function visualEditor() {
+		var ed = window.tinymce && window.tinymce.get && window.tinymce.get( 'content' );
+		return ed && ! ed.isHidden() ? ed : null;
+	}
+	function norm( ch ) {
+		if ( /[‘’‛]/.test( ch ) ) { return "'"; }
+		if ( /[“”„]/.test( ch ) ) { return '"'; }
+		if ( /[\s ]/.test( ch ) ) { return ' '; }
+		return ch.toLowerCase();
+	}
+	function normText( t ) {
+		var out = '';
+		for ( var i = 0; i < t.length; i++ ) {
+			var c = norm( t.charAt( i ) );
+			if ( ' ' === c && ( '' === out || ' ' === out.charAt( out.length - 1 ) ) ) { continue; }
+			out += c;
+		}
+		return out.replace( / $/, '' );
+	}
+	// The editor's text as one normalised string, with a map back to text nodes.
+	function textMap( root ) {
+		var doc = root.ownerDocument, walker = doc.createTreeWalker( root, 4 ), map = [], str = '', n;
+		while ( ( n = walker.nextNode() ) ) {
+			var v = n.nodeValue;
+			for ( var i = 0; i < v.length; i++ ) {
+				var c = norm( v.charAt( i ) );
+				if ( ' ' === c && ( '' === str || ' ' === str.charAt( str.length - 1 ) ) ) { continue; }
+				str += c;
+				map.push( [ n, i ] );
+			}
+		}
+		return { str: str, map: map };
+	}
+	function rangeFor( tm, doc, start, len ) {
+		if ( start < 0 || ! tm.map[ start ] || ! tm.map[ start + len - 1 ] ) { return null; }
+		var r = doc.createRange(), a = tm.map[ start ], b = tm.map[ start + len - 1 ];
+		r.setStart( a[ 0 ], a[ 1 ] );
+		r.setEnd( b[ 0 ], b[ 1 ] + 1 );
+		return r;
+	}
+	// The flag's words: the start of the quotation, and its cite (the one at or after the quotation, if there are several).
+	function findRanges( tm, doc, f ) {
+		var found = [], qi = -1;
+		var q = normText( f.quote || '' );
+		[ q, q.slice( 0, 60 ), q.slice( 0, 30 ) ].some( function ( needle ) {
+			if ( needle.length < 12 ) { return false; }
+			var i = tm.str.indexOf( needle );
+			if ( i < 0 ) { return false; }
+			qi = i;
+			found.push( rangeFor( tm, doc, i, needle.length ) );
+			return true;
+		} );
+		var a = normText( f.anchor || '' );
+		if ( a.length >= 4 ) {
+			var j = tm.str.indexOf( a, Math.max( qi, 0 ) );
+			if ( j < 0 ) { j = tm.str.indexOf( a ); }
+			if ( j >= 0 ) { found.push( rangeFor( tm, doc, j, a.length ) ); }
+		}
+		return found.filter( Boolean );
+	}
+	function clearMarks() {
+		var ed = visualEditor();
+		var w = ed && ed.getWin();
+		if ( w && w.CSS && w.CSS.highlights ) { w.CSS.highlights.delete( 'af-flag' ); }
+	}
+	function markFlags( flags ) {
+		var ed = visualEditor();
+		if ( ! ed ) { return; }
+		var w = ed.getWin(), doc = ed.getDoc();
+		clearMarks();
+		if ( ! flags.length || ! w.CSS || ! w.CSS.highlights || ! w.Highlight ) { return; }
+		if ( ! doc.getElementById( STYLE_ID ) ) {
+			var st = doc.createElement( 'style' );
+			st.id = STYLE_ID;
+			st.setAttribute( 'data-mce-bogus', 'all' );
+			st.textContent = '::highlight(af-flag){background-color:#fcf0b0;text-decoration:underline wavy #d63638;}';
+			doc.head.appendChild( st );
+		}
+		var tm = textMap( doc.body ), all = [];
+		flags.forEach( function ( f ) { all = all.concat( findRanges( tm, doc, f ) ); } );
+		if ( all.length ) { w.CSS.highlights.set( 'af-flag', new w.Highlight( ...all ) ); }
+	}
+	// Scroll to a problem in the editor and select its words.
+	function showInEditor( f ) {
+		var ed = visualEditor();
+		if ( ed ) {
+			var doc = ed.getDoc(), r = findRanges( textMap( doc.body ), doc, f )[ 0 ];
+			if ( r ) {
+				var el = r.startContainer.parentElement;
+				if ( el && el.scrollIntoView ) { el.scrollIntoView( { block: 'center', behavior: 'smooth' } ); }
+				ed.focus();
+				ed.selection.setRng( r );
+				return;
+			}
+		}
+		var ta = document.getElementById( 'content' );
+		if ( ta && ! ed ) {
+			var i = ta.value.toLowerCase().indexOf( ( f.quote || '' ).slice( 0, 30 ).toLowerCase() );
+			if ( i >= 0 ) {
+				ta.focus();
+				ta.setSelectionRange( i, i + Math.min( ( f.quote || '' ).length, 110 ) );
+				var line = ta.value.slice( 0, i ).split( '\n' ).length;
+				ta.scrollTop = Math.max( 0, ( line - 3 ) * 18 );
+			}
+		}
+	}
+
 	function render( r ) {
 		var nodes = [];
 		if ( ! r.checked && r.note ) {
@@ -49,8 +160,12 @@
 			r.flags.forEach( function ( f ) {
 				var li = document.createElement( 'li' );
 				li.style.marginBottom = '.7em';
-				var h = document.createElement( 'strong' );
+				var h = document.createElement( 'a' );
+				h.href = '#';
+				h.style.cssText = 'font-weight:600;text-decoration:none';
+				h.title = 'Show this in the editor';
 				h.textContent = f.anchor;
+				h.addEventListener( 'click', function ( e ) { e.preventDefault(); showInEditor( f ); } );
 				li.appendChild( h );
 				li.appendChild( document.createTextNode( ' \u2014 ' + f.label ) );
 				li.appendChild( document.createElement( 'br' ) );
@@ -88,6 +203,7 @@
 		}
 		if ( r.note ) { nodes.push( p( r.note, 'color:#646970' ) ); }
 		show( nodes );
+		try { markFlags( r.checked && r.flags ? r.flags : [] ); } catch ( e ) { /* marking is a convenience; never break the box */ }
 	}
 
 	function postId() {
