@@ -1032,7 +1032,7 @@ class AF_Analyzer {
 			// A dash and a cite after the closing quotation mark, in the same paragraph: "... the objective ideal”. — AL #303".
 			// The closing mark is what tells the cite from a dash inside the quotation, so a quotation without marks is not read this way.
 			$last = count( $paras ) - 1;
-			if ( $last >= 0 && preg_match( '/^(.{40,}?[\x{201D}"])\s*[.,;]?\s*(?:-{1,3}|[\x{2012}-\x{2015}\x{2212}])\s*(\p{L}[\p{L}.\x{2019}\' ]{0,50}?\s*(?:#|nn?\.|nos?\.|\x{00A7})?\s*\d{1,4}(?:\s*[-\x{2013},]\s*\d{1,4})*)\s*\.?\s*$/us', $paras[ $last ], $m ) ) {
+			if ( $last >= 0 && preg_match( '/^(.{40,}?[\x{201D}"])\s*[.,;]?\s*(?:-{1,3}|[\x{2012}-\x{2015}\x{2212}])\s*(\p{L}[\p{L}.\x{2019}\' ]{0,50}?\s*(?:#|nn?\.|nos?\.|\x{00A7})?\s*\d{1,6}(?:\s*[-\x{2013},]\s*\d{1,6})*)\s*\.?\s*$/us', $paras[ $last ], $m ) ) {
 				$cite            .= ' (' . trim( $m[2] ) . ')';
 				$paras[ $last ]   = trim( $m[1] );
 			}

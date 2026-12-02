@@ -441,6 +441,8 @@ $q = run1( $an, $get, '<blockquote><p>' . $tdq . ' — TD #3</p></blockquote>' )
 check( '18e without a closing quotation mark a dash is not read as a cite', empty( $q[0]['cite'] ) || '' === trim( $q[0]['cite'] ), json_encode( $q[0] ) );
 $q = run1( $an, $get, '<blockquote><p>“' . $tdq . ' — and more besides, said the old man.”</p></blockquote>' );
 check( '18f a dash inside the quotation is left alone', empty( $q[0]['typed'] ), json_encode( $q[0] ) );
+$q = run1( $an, $get, '<blockquote><p>“' . $tdq . '” — CCC #235234</p></blockquote>' );
+check( '18g a long fictional number is kept as the cite (not lost)', '' !== trim( $q[0]['cite'] ) && false !== strpos( $q[0]['cite'], '235234' ), json_encode( $q[0] ) );
 
 // Quotations inserted by the plugin carry the paragraph they are meant to be.
 $tdp4 = $doc_a[3];
