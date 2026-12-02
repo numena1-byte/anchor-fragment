@@ -116,7 +116,7 @@
 			var st = doc.createElement( 'style' );
 			st.id = STYLE_ID;
 			st.setAttribute( 'data-mce-bogus', 'all' );
-			st.textContent = '::highlight(af-flag){background-color:#fcf0b0;text-decoration:underline wavy #d63638;}';
+			st.textContent = '::highlight(af-flag){background-color:#fcf0b0;}';
 			doc.head.appendChild( st );
 		}
 		var tm = textMap( doc.body ), all = [], used = {};
