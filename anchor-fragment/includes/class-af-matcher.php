@@ -29,6 +29,9 @@ class AF_Matcher {
 	 * @return string[]
 	 */
 	public static function tokens( $text ) {
+		// A soft hyphen (U+00AD) is an invisible line-break hint that a copy from a PDF or Word leaves inside words
+		// ("essen\u{AD}tial"). It is not a word break: removed, not turned into a space.
+		$text = str_replace( "\xC2\xAD", '', $text );
 		$text = preg_replace( '/\[\d+\]/u', ' ', $text );
 		$text = AF_Parser::fold( $text );
 		$text = preg_replace( '/[^\p{L}\p{N}]+/u', ' ', $text );

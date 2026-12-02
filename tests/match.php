@@ -443,6 +443,13 @@ $q = run1( $an, $get, '<blockquote><p>“' . $tdq . ' — and more besides, said
 check( '18f a dash inside the quotation is left alone', empty( $q[0]['typed'] ), json_encode( $q[0] ) );
 $q = run1( $an, $get, '<blockquote><p>“' . $tdq . '” — CCC #235234</p></blockquote>' );
 check( '18g a long fictional number is kept as the cite (not lost)', '' !== trim( $q[0]['cite'] ) && false !== strpos( $q[0]['cite'], '235234' ), json_encode( $q[0] ) );
+// Soft hyphens left inside words by a copy from a PDF or Word (0.21.0).
+$words = explode( ' ', $tdq ); $sh = array(); foreach ( $words as $k => $w ) { $sh[] = ( mb_strlen( $w ) > 5 && 0 === $k % 3 ) ? mb_substr( $w, 0, 3 ) . "\xC2\xAD" . mb_substr( $w, 3 ) : $w; }
+$tdq_sh = implode( ' ', $sh );
+check( '19a the test quotation really has soft hyphens in it', $tdq_sh !== $tdq && false !== strpos( $tdq_sh, "\xC2\xAD" ) );
+$q = run1( $an, $get, '<blockquote><p>“' . $tdq_sh . '” — TD #3</p></blockquote>' );
+check( '19b soft hyphens inside words do not stop a quotation matching its paragraph', 'high' === $q[0]['status'] && array( 3 ) === $q[0]['best']['locators'], json_encode( $q[0] ) );
+check( '19c tokens() joins the pieces of a word split by a soft hyphen', array( 'essential', 'tokens' ) === AF_Matcher::tokens( "essen\xC2\xADtial tokens" ), json_encode( AF_Matcher::tokens( "essen\xC2\xADtial tokens" ) ) );
 
 // Quotations inserted by the plugin carry the paragraph they are meant to be.
 $tdp4 = $doc_a[3];
