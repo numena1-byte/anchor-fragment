@@ -6,6 +6,7 @@ foreach ( array( 'parser', 'quote', 'graph' ) as $f ) { require AF_DIR . "includ
 function add_action() {} function register_rest_route() {}
 class AF_Service { static function registry() { return array( 'catechism' => array( 'title' => 'Catechism of the Catholic Church', 'short' => 'CCC' ), 'laudato-si' => array( 'title' => 'Laudato si’', 'short' => 'LS' ) ); } }
 require AF_DIR . 'includes/class-af-draft.php';
+AF_Draft::$show_uncited = true; // the tests below cover the rule; it is switched off by default
 
 function q( $i, $status, $best, $typed ) {
 	return array( 'i' => $i, 'hash' => 'h' . $i, 'excerpt' => "quote $i", 'words' => 30, 'status' => $status, 'best' => $best, 'alt' => array(), 'typed' => $typed );
@@ -88,5 +89,8 @@ $sl2 = $sl; $sl2['around']['after'] = '';
 $o6 = AF_Draft::flags_from( array( 'quotes' => array( $sl2 ), 'summary' => array(), 'post_id' => 0, 'translation' => false, 'has_notes' => true ) );
 check( 'with note markers in the draft an uncited quotation says a cite in a note cannot be seen', 1 === count( $o6['flags'] ) && false !== strpos( $o6['flags'][0]['detail'], 'cite in a note cannot be seen' ), json_encode( $o6['flags'] ) );
 
+AF_Draft::$show_uncited = false;
+$off = AF_Draft::flags_from( array( 'quotes' => array( $sl2 ), 'summary' => array(), 'post_id' => 0, 'translation' => false ) );
+check( 'an uncited quotation is not listed by default', 0 === count( $off['flags'] ), json_encode( $off['flags'] ) );
 echo $fail ? "\n$fail FAILED\n" : "\nall passed\n";
 exit( $fail ? 1 : 0 );

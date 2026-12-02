@@ -17,6 +17,9 @@ class AF_Draft {
 	/** Longest draft checked, in characters. */
 	const MAX = 400000;
 
+	/** Whether a quotation with no cite is listed. Off: it would be the most common message by far, and the least certain (a cite may be in a note, or the lead-in may name the source). */
+	public static $show_uncited = false;
+
 	/** Post meta holding the author's answers to "is this a translation or a paraphrase?": "hash|doc|locator" => yes | no. */
 	const META = 'af_draft_answers';
 
@@ -345,7 +348,7 @@ class AF_Draft {
 			}
 		}
 		// Uncited: the words are in one of our documents, and nothing in the draft names a cite for them.
-		foreach ( (array) $res['quotes'] as $q ) {
+		foreach ( self::$show_uncited ? (array) $res['quotes'] : array() as $q ) {
 			if ( empty( $q['best'] ) || '' !== trim( (string) ( $q['cite'] ?? '' ) ) || isset( $old[ $q['hash'] ] ) ) {
 				continue;
 			}
