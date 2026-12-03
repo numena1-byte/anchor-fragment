@@ -199,6 +199,9 @@ class AF_Matcher {
 			array( '/is(e|es|ed|ing|ation|ations)$/', 'iz$1' ), array( '/iz(e|es|ed|ing|ation|ations)$/', 'is$1' ),
 			array( '/ys(e|es|ed|ing)$/', 'yz$1' ), array( '/yz(e|es|ed|ing)$/', 'ys$1' ),
 			array( '/ll(ed|ing|er|ers)$/', 'l$1' ), array( '/l(ed|ing|er|ers)$/', 'll$1' ),
+			array( '/ence(s)?$/', 'ense$1' ), array( '/ense(s)?$/', 'ence$1' ),
+			array( '/^program(s)?$/', 'programme$1' ), array( '/^programme(s)?$/', 'program$1' ),
+			array( '/ogue(s)?$/', 'og$1' ), array( '/og(s)?$/', 'ogue$1' ),
 		);
 		foreach ( $swap as $s ) {
 			$v = preg_replace( $s[0], $s[1], $w, 1, $n );
