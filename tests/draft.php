@@ -102,7 +102,7 @@ $wq = function ( $i, $status, array $w ) {
 	$x['wording'] = $w + array( 'judged' => 14, 'matched' => 12, 'coverage' => 0.857, 'differing' => 2, 'stretches' => array( array( 'speghetti', 'monster' ) ), 'runs' => 4, 'doc' => 'laudato-si', 'loc' => 12 );
 	return $x;
 };
-$r7 = array( 'quotes' => array( $wq( 1, 'partial', array() ), $wq( 2, 'partial', array( 'coverage' => 0.6, 'matched' => 8, 'differing' => 6, 'stretches' => array( array( 'a', 'b' ), array( 'c', 'd' ), array( 'e' ), array( 'f' ) ) ) ), $wq( 3, 'partial', array( 'judged' => 9 ) ), $wq( 4, 'high', array() ), $wq( 5, 'partial', array( 'differing' => 0, 'stretches' => array() ) ) ), 'summary' => array(), 'post_id' => 0, 'translation' => false );
+$r7 = array( 'quotes' => array( $wq( 1, 'partial', array() ), $wq( 2, 'partial', array( 'coverage' => 0.6, 'matched' => 8, 'differing' => 6, 'stretches' => array( array( 'a', 'b' ), array( 'c', 'd' ), array( 'e' ), array( 'f' ) ) ) ), $wq( 3, 'partial', array( 'judged' => 9 ) ), $wq( 6, 'partial', array( 'coverage' => 0.6, 'matched' => 7 ) ), $wq( 4, 'high', array() ), $wq( 5, 'partial', array( 'differing' => 0, 'stretches' => array() ) ) ), 'summary' => array(), 'post_id' => 0, 'translation' => false );
 $o7 = AF_Draft::flags_from( $r7 );
 $wf = array_values( array_filter( $o7['flags'], function ( $f ) { return 'wording' === $f['status']; } ) );
 check( 'a near match with a short differing stretch is "Wording differs"', 1 === count( $wf ) && 'Wording differs' === $wf[0]['label'] && 'quote 1' === $wf[0]['quote'], json_encode( $o7['flags'] ) );
@@ -113,5 +113,8 @@ check( 'once the author has answered, it is not shown again', 0 === count( array
 $r9 = $r7; $r9['translation'] = true;
 $o9 = AF_Draft::flags_from( $r9 );
 check( 'a draft that looks like a translation is not compared', 0 === count( array_filter( $o9['flags'], function ( $f ) { return 'wording' === $f['status']; } ) ) );
+$r10 = array( 'quotes' => array( $wq( 1, 'partial', array( 'judged' => 14, 'matched' => 11, 'coverage' => 0.786, 'differing' => 3, 'stretches' => array( array( 'the', 'speghetti', 'monster' ) ) ) ) ), 'summary' => array(), 'post_id' => 0, 'translation' => false );
+$o10 = AF_Draft::flags_from( $r10 );
+check( 'the "speghetti monster" case (11 of 14 words in the paragraph, the end differs) is flagged', 1 === count( $o10['flags'] ) && 'Wording differs' === $o10['flags'][0]['label'], json_encode( $o10['flags'] ) );
 echo $fail ? "\n$fail FAILED\n" : "\nall passed\n";
 exit( $fail ? 1 : 0 );

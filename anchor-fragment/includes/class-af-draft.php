@@ -17,9 +17,10 @@ class AF_Draft {
 	/** Longest draft checked, in characters. */
 	const MAX = 400000;
 
-	/** "Wording differs" fires only for a near match: enough words judged, nearly all found, a short differing stretch or two. */
+	/** "Wording differs" fires only for a near match: enough words judged, most found (and a solid stretch of them), a short differing stretch or two. */
 	const WORDING_MIN_WORDS     = 12;
-	const WORDING_MIN_COVERAGE  = 0.8;
+	const WORDING_MIN_COVERAGE  = 0.7;
+	const WORDING_MIN_MATCHED   = 8;
 	const WORDING_MAX_DIFFERING = 8;
 	const WORDING_MAX_STRETCHES = 3;
 
@@ -366,7 +367,7 @@ class AF_Draft {
 			if ( ! is_array( $w ) || 'partial' !== $q['status'] || isset( $old[ $q['hash'] ] ) || ! empty( $res['translation'] ) ) {
 				continue;
 			}
-			if ( $w['judged'] < self::WORDING_MIN_WORDS || $w['coverage'] < self::WORDING_MIN_COVERAGE || $w['differing'] < 1 || $w['differing'] > self::WORDING_MAX_DIFFERING || count( $w['stretches'] ) > self::WORDING_MAX_STRETCHES ) {
+			if ( $w['judged'] < self::WORDING_MIN_WORDS || $w['coverage'] < self::WORDING_MIN_COVERAGE || $w['matched'] < self::WORDING_MIN_MATCHED || $w['differing'] < 1 || $w['differing'] > self::WORDING_MAX_DIFFERING || count( $w['stretches'] ) > self::WORDING_MAX_STRETCHES ) {
 				continue;
 			}
 			if ( isset( $answers[ $q['hash'] . '|' . $w['doc'] . '|' . (int) $w['loc'] ] ) ) {
