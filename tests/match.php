@@ -490,5 +490,27 @@ check( '17y "Paragraph 4 of TD says:" after a quotation belongs to the next one'
 $q = run1( $an, $get, '<p>He wrote, “' . $bread . '” (Test Document 4). Paragraph 5 says:</p>' );
 check( '17z a cite in brackets is still the cite when a later sentence introduces something', ! empty( $q[0]['typed'] ) && false !== ( $q[0]['typed'][0]['attached'] ?? true ), json_encode( $q[0]['typed'] ?? null ) );
 
+
+// Where a quotation departs from the one paragraph it cites (0.22.0).
+list( , $iw ) = build_index_for( $doc_a );
+$wq = $doc_a[2];
+$w0 = AF_Matcher::wording( AF_Matcher::segments( $wq ), $iw, 3 );
+check( '20a an exact quotation of the paragraph has nothing differing', is_array( $w0 ) && 0 === $w0['differing'] && 1.0 === (float) $w0['coverage'], json_encode( $w0 ) );
+$wq2 = str_replace( 'the light falls first on the hands', 'the lamp falls first on the hands', $wq );
+$w1  = AF_Matcher::wording( AF_Matcher::segments( $wq2 ), $iw, 3 );
+check( '20b one changed word is found, and named in a stretch', is_array( $w1 ) && $w1['differing'] >= 1 && $w1['differing'] <= 5 && in_array( 'lamp', $w1['stretches'][0], true ) && $w1['coverage'] > 0.8, json_encode( $w1 ) );
+$w2 = AF_Matcher::wording( AF_Matcher::segments( 'The travellers found the neighbours of the long road, and ' . $doc_a[6] ), $iw, 7 );
+$wq3 = str_replace( 'neighbours', 'neighbors', $doc_a[6] );
+$w3  = AF_Matcher::wording( AF_Matcher::segments( $wq3 ), $iw, 7 );
+check( '20c a US spelling of a UK word is not a difference', is_array( $w3 ) && 0 === $w3['differing'], json_encode( $w3 ) );
+$w4 = AF_Matcher::wording( AF_Matcher::segments( $wq ), $iw, 5 );
+check( '20d words that are not in the cited paragraph at all are not "wording differs" (no run found)', null === $w4, json_encode( $w4 ) );
+$w5 = AF_Matcher::wording( AF_Matcher::segments( 'light falls first on the hands … and the face' ), $iw, 3 );
+check( '20e short pieces between ellipses are not judged', null === $w5 || $w5['judged'] < 12, json_encode( $w5 ) );
+check( '20f variants: centre/center, flavour/flavor, organise/organize, travelled/traveled', in_array( 'center', AF_Matcher::variants( 'centre' ), true ) && in_array( 'flavor', AF_Matcher::variants( 'flavour' ), true ) && in_array( 'organize', AF_Matcher::variants( 'organise' ), true ) && in_array( 'traveled', AF_Matcher::variants( 'travelled' ), true ) );
+$sw = explode( ' ', $wq ); $sw = array_slice( $sw, 0, 16 ); $sw[7] = 'lamp'; $short_changed = implode( ' ', $sw );
+$ra = ( new AF_Analyzer( array( 'td' => array( 'id' => 'td', 'title' => 'Test Document', 'short' => 'TD', 'aliases' => array( 'test document', 'td' ), 'url' => 'https://example.org/td.htm', 'expected_count' => 8 ) ) ) )->analyze( '<blockquote><p>“' . $short_changed . '” (TD 3)</p></blockquote>', array(), function ( $id ) use ( $iw ) { return $iw; } );
+check( '20g the analyzer reports where the wording differs, against the cited paragraph', ! empty( $ra['quotes'][0]['wording'] ) && 3 === $ra['quotes'][0]['wording']['loc'] && 'td' === $ra['quotes'][0]['wording']['doc'], json_encode( $ra['quotes'][0]['wording'] ?? null ) . ' status ' . ( $ra['quotes'][0]['status'] ?? '' ) );
+
 echo $fail ? "\n$fail FAILED\n" : "\nAll passed\n";
 exit( $fail ? 1 : 0 );

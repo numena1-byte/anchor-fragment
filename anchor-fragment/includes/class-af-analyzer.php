@@ -554,6 +554,20 @@ class AF_Analyzer {
 				$status = 'no_match';
 			}
 
+			// Against the paragraph the author cited (the words only partly matched something): where does the wording depart from it?
+			$wording = null;
+			if ( 'partial' === $status ) {
+				foreach ( $typed as $t ) {
+					if ( null === $t['doc'] || ! empty( $t['soft'] ) || ( isset( $t['attached'] ) && ! $t['attached'] ) || empty( $indexes[ $t['doc'] ] ) || 1 !== count( (array) $t['loc'] ) ) {
+						continue;
+					}
+					$w = AF_Matcher::wording( $segments, $indexes[ $t['doc'] ], (int) $t['loc'][0] );
+					if ( $w && ( ! $wording || $w['coverage'] > $wording['coverage'] ) ) {
+						$wording = $w + array( 'doc' => $t['doc'], 'loc' => (int) $t['loc'][0] );
+					}
+				}
+			}
+
 			$text = implode( ' ', $joined );
 			$results[] = array(
 				'i'         => $n,
@@ -575,6 +589,7 @@ class AF_Analyzer {
 					$t['indexed'] = isset( $indexes[ $t['doc'] ] );
 					return $t;
 				}, $typed ) ),
+				'wording'   => $wording,
 				'hints'     => $hints,
 				'tag_hints' => $tag_docs,
 				'note'      => $note,

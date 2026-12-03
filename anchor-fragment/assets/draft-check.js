@@ -93,8 +93,20 @@
 			found.push( rangeFor( tm, doc, i, needle.length ) );
 			return true;
 		} );
+		// "Wording differs": the words of the quotation that the cited paragraph does not have, marked inside the quotation.
+		var marked = 0;
+		( f.stretches || [] ).forEach( function ( st ) {
+			if ( qi < 0 || ! st ) { return; }
+			var re;
+			try {
+				re = new RegExp( st.split( ' ' ).map( function ( w ) { return w.replace( /[.*+?^${}()|[\]\\]/g, '\\$&' ); } ).join( '[^\\p{L}\\p{N}]+' ), 'u' );
+			} catch ( e ) { return; }
+			var m = re.exec( tm.str.slice( qi, qi + 4000 ) );
+			if ( m ) { found.push( rangeFor( tm, doc, qi + m.index, m[ 0 ].length ) ); marked++; }
+		} );
+		if ( marked && found.length > marked ) { found.shift(); } // the exact words are marked: not also the start of the quotation
 		var a = normText( f.anchor || '' );
-		if ( a.length >= 4 ) {
+		if ( a.length >= 4 && ! f.stretches ) {
 			var j = tm.str.indexOf( a, Math.max( qi, 0 ) );
 			if ( j < 0 ) { j = tm.str.indexOf( a ); }
 			if ( j >= 0 ) { found.push( rangeFor( tm, doc, j, a.length ) ); }

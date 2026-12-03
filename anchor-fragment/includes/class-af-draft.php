@@ -17,6 +17,12 @@ class AF_Draft {
 	/** Longest draft checked, in characters. */
 	const MAX = 400000;
 
+	/** "Wording differs" fires only for a near match: enough words judged, nearly all found, a short differing stretch or two. */
+	const WORDING_MIN_WORDS     = 12;
+	const WORDING_MIN_COVERAGE  = 0.8;
+	const WORDING_MAX_DIFFERING = 8;
+	const WORDING_MAX_STRETCHES = 3;
+
 	/** Whether a quotation with no cite is listed. Off: it would be the most common message by far, and the least certain (a cite may be in a note, or the lead-in may name the source). */
 	public static $show_uncited = false;
 
@@ -352,6 +358,39 @@ class AF_Draft {
 					'detail' => 'These words are an earlier wording of this paragraph' . ( '' !== $o['label'] ? ': ' . $o['label'] : '' ) . '. The current text differs.',
 				);
 			}
+		}
+		// Wording differs: most of the words are in the paragraph the author cited, and a short stretch is not. Only for a quotation
+		// whose cite is firm; the first thing the author is asked is whether it is a translation or a paraphrase.
+		foreach ( (array) $res['quotes'] as $q ) {
+			$w = $q['wording'] ?? null;
+			if ( ! is_array( $w ) || 'partial' !== $q['status'] || isset( $old[ $q['hash'] ] ) || ! empty( $res['translation'] ) ) {
+				continue;
+			}
+			if ( $w['judged'] < self::WORDING_MIN_WORDS || $w['coverage'] < self::WORDING_MIN_COVERAGE || $w['differing'] < 1 || $w['differing'] > self::WORDING_MAX_DIFFERING || count( $w['stretches'] ) > self::WORDING_MAX_STRETCHES ) {
+				continue;
+			}
+			if ( isset( $answers[ $q['hash'] . '|' . $w['doc'] . '|' . (int) $w['loc'] ] ) ) {
+				continue;
+			}
+			$bits = array();
+			foreach ( $w['stretches'] as $st ) {
+				$bits[] = "\u{201C}" . implode( ' ', $st ) . "\u{201D}";
+			}
+			$flags[] = array(
+				'anchor'    => self::anchor_label( $w['doc'], $w['loc'] ),
+				'status'    => 'wording',
+				'label'     => 'Wording differs',
+				'quote'     => (string) $q['excerpt'],
+				'found'     => array(),
+				'detail'    => 'Most of these words are in this paragraph, but not: ' . implode( ', ', $bits ) . '. (Spelled as the quotation has it, lower case; a few words next to it may be marked too.)',
+				'stretches' => array_map( function ( $st ) {
+					return implode( ' ', $st );
+				}, $w['stretches'] ),
+				'ask'       => 'Is this a translation or a paraphrase?',
+				'hash'      => (string) $q['hash'],
+				'doc'       => (string) $w['doc'],
+				'loc'       => (int) $w['loc'],
+			);
 		}
 		// Uncited: the words are in one of our documents, and nothing in the draft names a cite for them.
 		foreach ( self::$show_uncited ? (array) $res['quotes'] : array() as $q ) {

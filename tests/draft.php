@@ -95,5 +95,23 @@ check( 'with note markers in the draft an uncited quotation says a cite in a not
 AF_Draft::$show_uncited = false;
 $off = AF_Draft::flags_from( array( 'quotes' => array( $sl2 ), 'summary' => array(), 'post_id' => 0, 'translation' => false ) );
 check( 'an uncited quotation is not listed by default', 0 === count( $off['flags'] ), json_encode( $off['flags'] ) );
+
+// "Wording differs": a near match against the cited paragraph, with a short stretch that is not in it.
+$wq = function ( $i, $status, array $w ) {
+	$x = q( $i, $status, array( 'doc' => 'laudato-si', 'locators' => array( 12 ), 'coverage' => 0.4 ), array( array( 'doc' => 'laudato-si', 'loc' => array( 12 ), 'indexed' => true, 'attached' => true ) ) );
+	$x['wording'] = $w + array( 'judged' => 14, 'matched' => 12, 'coverage' => 0.857, 'differing' => 2, 'stretches' => array( array( 'speghetti', 'monster' ) ), 'runs' => 4, 'doc' => 'laudato-si', 'loc' => 12 );
+	return $x;
+};
+$r7 = array( 'quotes' => array( $wq( 1, 'partial', array() ), $wq( 2, 'partial', array( 'coverage' => 0.6, 'matched' => 8, 'differing' => 6, 'stretches' => array( array( 'a', 'b' ), array( 'c', 'd' ), array( 'e' ), array( 'f' ) ) ) ), $wq( 3, 'partial', array( 'judged' => 9 ) ), $wq( 4, 'high', array() ), $wq( 5, 'partial', array( 'differing' => 0, 'stretches' => array() ) ) ), 'summary' => array(), 'post_id' => 0, 'translation' => false );
+$o7 = AF_Draft::flags_from( $r7 );
+$wf = array_values( array_filter( $o7['flags'], function ( $f ) { return 'wording' === $f['status']; } ) );
+check( 'a near match with a short differing stretch is "Wording differs"', 1 === count( $wf ) && 'Wording differs' === $wf[0]['label'] && 'quote 1' === $wf[0]['quote'], json_encode( $o7['flags'] ) );
+check( 'it names the words, asks the translation question and carries what is needed to answer it', false !== strpos( $wf[0]['detail'], "\u{201C}speghetti monster\u{201D}" ) && 'Is this a translation or a paraphrase?' === $wf[0]['ask'] && 'h1' === $wf[0]['hash'] && 'laudato-si' === $wf[0]['doc'] && 12 === $wf[0]['loc'] && array( 'speghetti monster' ) === $wf[0]['stretches'], json_encode( $wf[0] ) );
+check( 'too many differing words or stretches, too few words judged, a match, or nothing differing: not flagged', 1 === count( $wf ) );
+$o8 = AF_Draft::flags_from( $r7, null, array(), array( 'h1|laudato-si|12' => 'yes' ) );
+check( 'once the author has answered, it is not shown again', 0 === count( array_filter( $o8['flags'], function ( $f ) { return 'wording' === $f['status']; } ) ) );
+$r9 = $r7; $r9['translation'] = true;
+$o9 = AF_Draft::flags_from( $r9 );
+check( 'a draft that looks like a translation is not compared', 0 === count( array_filter( $o9['flags'], function ( $f ) { return 'wording' === $f['status']; } ) ) );
 echo $fail ? "\n$fail FAILED\n" : "\nall passed\n";
 exit( $fail ? 1 : 0 );
