@@ -57,6 +57,9 @@ class AF_Quote {
 	 */
 	public static function render_inline( array $p ) {
 		$text  = trim( preg_replace( '/\s+/u', ' ', (string) $p['text'] ) );
+		// Quotation marks inside the quotation become single ones, as in print, so the outer marks are the only double ones
+		// and the whole paragraph is read as one quotation. (The matcher ignores punctuation, so the words are unchanged.)
+		$text  = str_replace( array( "\xE2\x80\x9C", "\xE2\x80\x9D", '"' ), array( "\xE2\x80\x98", "\xE2\x80\x99", "'" ), $text );
 		$label = self::label( $p['title'], $p['locator'] );
 		return '<span class="' . self::CLASS_NAME . ' ' . self::CLASS_NAME . '--inline" data-af-doc="' . self::e( $p['doc'] ) . '" data-af-locator="' . self::e( $p['locator'] ) . '">'
 			. '&ldquo;' . self::e( $text ) . '&rdquo; (<cite><a href="' . self::e( $p['link'] ) . '" target="_blank" rel="noopener">' . self::e( $label ) . '</a></cite>)'

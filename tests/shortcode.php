@@ -79,5 +79,15 @@ $idx = AF_Matcher::build_index( $parsed['paragraphs'] );
 $res = $an->analyze( '<p>As the document puts it, ' . $html . ' That is the point.</p>', array(), function () use ( $idx ) { return $idx; } );
 check( '5b the matcher takes the inline quotation as a typed, correct cite', 1 === count( $res['quotes'] ) && 'high' === $res['quotes'][0]['status'] && array( 3 ) === $res['quotes'][0]['best']['locators'], json_encode( $res['quotes'] ) );
 
+// 5c. A paragraph that itself quotes ("is against the will of God") is still one quotation, with its cite attached.
+$nested = "Whoever claims the cloth alone has misunderstood the loom, and the pattern \xE2\x80\x9Cbelongs to no one hand\xE2\x80\x9D, as the old weavers said. Teachers of the weaving craft insist that a single thread proves nothing until it is drawn through many others, \xE2\x80\x9Cand that the pattern belongs to no one\xE2\x80\x9D.";
+$p2   = array( 'doc' => 'test-document', 'title' => 'Test Document', 'short' => 'TD', 'locator' => 3, 'text' => $nested, 'link' => 'https://www.vatican.va/x' );
+$h2   = AF_Quote::render_inline( $p2 );
+check( '5c inner double quotation marks become single ones', false === strpos( $h2, "\xE2\x80\x9Cbelongs" ) && false !== strpos( $h2, "\xE2\x80\x98belongs" ) && 1 === substr_count( $h2, '&ldquo;' ), $h2 );
+$parsed2 = AF_Parser::parse( '<html><body><p>1. x one two three.</p><p>2. y one two three.</p><p>3. ' . $nested . '</p></body></html>' );
+$idx2 = AF_Matcher::build_index( $parsed2['paragraphs'] );
+$res2 = $an->analyze( '<p>Here ' . $h2 . ' Then more.</p>', array(), function () use ( $idx2 ) { return $idx2; } );
+check( '5d the nested-quote paragraph is one quotation, high, cite attached', 1 === count( $res2['quotes'] ) && 'high' === $res2['quotes'][0]['status'], json_encode( array_map( function ( $q ) { return array( $q['status'], $q['excerpt'] ); }, $res2['quotes'] ) ) );
+
 echo $fail ? "\n$fail FAILED\n" : "\nall passed\n";
 exit( $fail ? 1 : 0 );

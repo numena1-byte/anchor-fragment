@@ -51,12 +51,12 @@ A cite that starts the sentence right after a quotation and is its subject ("...
 
 On "Citations to fix", the filters are named "Citation and text disagree" and "Text not found".
 
-## 0.23.0: link shortcode, inline quotation
+## 0.23.0 / 0.23.1: link shortcode, inline quotation
 
 * **`[af]` shortcode.** `[af doc="AL" p="291"]as Francis says[/af]` turns the words into a link to that paragraph on vatican.va (with the paragraph highlighted, like the cite links). `[af AL 291]words[/af]` works too, and so does a shortcode with no words, `[af doc="AL" p="291"]`, which reads "AL 291". The document can be its short code, title, alias or registry id. It is typed by hand; there is no button for it.
 * **It only links.** It quotes nothing and checks nothing about the words inside it. The graph records it as a `mention` of that paragraph with basis `link` (not reviewed, like other mentions). A shortcode with no words that comes right after a quotation reads as that quotation's cite.
 * **The draft box** flags a shortcode that names a document the registry does not have or a paragraph the document does not have; the shortcode itself is marked in the editor. Curly quotes pasted from Google Docs or Word are read.
-* **Inline quotation.** The "Insert quotation" dialog has an "Inline" checkbox. Ticked, it inserts the paragraph in curly quotation marks with the source in brackets after it, in the sentence at the cursor, instead of a block quotation. It inserts the whole paragraph; trim it in the editor. The matcher reads it like any quotation with a typed cite.
+* **Inline quotation.** The "Insert quotation" dialog has an "Inline" checkbox. Ticked, it inserts the paragraph in curly quotation marks with the source in brackets after it, in the sentence at the cursor, instead of a block quotation. It inserts the whole paragraph; trim it in the editor. The matcher reads it like any quotation with a typed cite. (0.23.1: quotation marks inside the paragraph become single ones, so a paragraph that itself quotes, like Amoris laetitia 291, is read as one quotation and not four.)
 * The match of existing posts is unchanged: no post in the archive uses the shortcode, so a rebuild moves nothing.
 
 ## 0.17.0 / 0.17.1: Citation check box in the classic editor
