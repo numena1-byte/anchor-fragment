@@ -26,11 +26,40 @@
 
 	var overlay, select, number, status, preview, fetchBtn, insertBtn, inlineBox, current = null;
 
+	var MAX_INLINE = 700; // the citation check does not see an inline quotation longer than this
+	var trimBox, trimNote;
+
+	function esc( s ) {
+		return String( s ).replace( /&/g, '&amp;' ).replace( /</g, '&lt;' ).replace( />/g, '&gt;' ).replace( /"/g, '&quot;' );
+	}
+
+	// The same markup AF_Quote::render_inline() builds on the server, from the words as the author trimmed them.
+	function buildInline( b, text ) {
+		text = text.replace( /\s+/g, ' ' ).trim().replace( /\u201C/g, '\u2018' ).replace( /\u201D/g, '\u2019' ).replace( /"/g, "'" );
+		return '<span class="af-quote af-quote--inline" data-af-doc="' + esc( b.doc ) + '" data-af-locator="' + esc( b.locator ) + '">&ldquo;' + esc( text ) + '&rdquo; (<cite><a href="' + esc( b.link ) + '" target="_blank" rel="noopener">' + esc( b.title + ', no. ' + b.locator ) + '</a></cite>)</span>';
+	}
+
+	function countTrim() {
+		var n = trimBox.value.replace( /\s+/g, ' ' ).trim().length;
+		trimNote.textContent = n + ' characters. ' + ( n > MAX_INLINE ? 'Too long: the citation check does not read an inline quotation over ' + MAX_INLINE + ' characters. Trim it, or untick Inline to insert a block quotation.' : 'Edit the words to quote only what you need; the source is added after them.' );
+		trimNote.style.color = n > MAX_INLINE ? '#b32d2e' : '';
+	}
+
 	function showPreview() {
 		if ( ! current ) { return; }
 		preview.textContent = '';
+		if ( inlineBox.checked ) {
+			trimBox = el( 'textarea', { rows: '8', style: 'width:100%', 'aria-label': 'Words to quote' } );
+			trimBox.value = current.text;
+			trimNote = el( 'p', { 'aria-live': 'polite' } );
+			trimBox.addEventListener( 'input', countTrim );
+			preview.appendChild( trimBox );
+			preview.appendChild( trimNote );
+			countTrim();
+			return;
+		}
 		var wrap = el( 'div' );
-		wrap.innerHTML = inlineBox.checked ? current.inline_html : current.html; // built and escaped on the server by AF_Quote
+		wrap.innerHTML = current.html; // built and escaped on the server by AF_Quote
 		preview.appendChild( wrap );
 	}
 
@@ -84,7 +113,7 @@
 		fetchBtn.addEventListener( 'click', fetchPassage );
 		number.addEventListener( 'keydown', function ( e ) { if ( 'Enter' === e.key ) { e.preventDefault(); fetchPassage(); } } );
 		inlineBox.addEventListener( 'change', showPreview );
-		insertBtn.addEventListener( 'click', function () { if ( current ) { insertIntoEditor( inlineBox.checked ? current.inline_html : current.html, inlineBox.checked ); close(); } } );
+		insertBtn.addEventListener( 'click', function () { if ( current ) { if ( inlineBox.checked ) { insertIntoEditor( buildInline( current, trimBox.value ), true ); } else { insertIntoEditor( current.html, false ); } close(); } } );
 		cancel.addEventListener( 'click', close );
 		overlay.addEventListener( 'mousedown', function ( e ) { if ( e.target === overlay ) { close(); } } );
 		document.addEventListener( 'keydown', function esc( e ) {
