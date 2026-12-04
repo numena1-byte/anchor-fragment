@@ -187,9 +187,12 @@ class AF_Draft {
 
 		$analyzer = new AF_Analyzer( AF_Service::registry() );
 		$analyzer->set_xref( AF_Xref::map() );
-		$res            = $analyzer->analyze( wpautop( $content ), $tags, function ( $doc_id ) {
+		$links          = AF_Shortcode::links( $content, $analyzer );
+		$bare           = AF_Shortcode::strip( $content, $analyzer );
+		$res            = $analyzer->analyze( wpautop( $bare ), $tags, function ( $doc_id ) {
 			return AF_Service::load_index_for_match( $doc_id );
 		} );
+		$res['links']       = $links;
 		$res['post_id']     = 0;
 		$res['translation'] = $translation;
 		// Note markers in the draft ([1], a superscript number): a cite may be in a note, which this check cannot see.
@@ -209,7 +212,7 @@ class AF_Draft {
 			}
 		}
 		if ( $old ) {
-			$plain = $analyzer->analyze( wpautop( $content ), $tags, function ( $doc_id ) {
+			$plain = $analyzer->analyze( wpautop( $bare ), $tags, function ( $doc_id ) {
 				return AF_Service::load_index( $doc_id );
 			} );
 			$still = array();
@@ -345,6 +348,22 @@ class AF_Draft {
 				continue;
 			}
 			$flags[] = array( 'anchor' => $anchor, 'status' => 'not_in_registry', 'label' => 'Cited document not in Registry', 'quote' => (string) $q['excerpt'], 'found' => $found );
+		}
+		// An [af] link shortcode that names no document we have, or a paragraph the document does not have.
+		foreach ( (array) ( $res['links'] ?? array() ) as $l ) {
+			if ( 'ok' === ( $l['status'] ?? 'ok' ) ) {
+				continue;
+			}
+			$none    = 'no_doc' === $l['status'];
+			$flags[] = array(
+				'anchor'    => '' !== trim( (string) $l['name'] ) ? trim( (string) $l['name'] ) : (string) $l['open'],
+				'status'    => $none ? 'not_in_registry' : 'no_paragraph',
+				'label'     => $none ? 'Cited document not in Registry' : 'Cited paragraph does not exist',
+				'quote'     => (string) $l['open'],
+				'found'     => array(),
+				'shortcode' => true,
+				'detail'    => $none ? 'This link shortcode names a document the plugin does not have, so it will not be a link.' : 'This link shortcode names a paragraph the document does not have, so it will not be a link.',
+			);
 		}
 		// Old wording: the words are an earlier wording of a paragraph, and the cite (if any) names that paragraph.
 		foreach ( (array) $res['quotes'] as $q ) {

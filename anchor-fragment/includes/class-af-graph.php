@@ -169,6 +169,26 @@ class AF_Graph {
 				}
 			}
 		}
+		// A link shortcode ([af doc="AL" p="291"]words[/af]) is a mention of that paragraph: the author refers to it, and the
+		// graph keeps it, but nothing is checked and nothing is reviewed.
+		foreach ( (array) ( $res['links'] ?? array() ) as $l ) {
+			if ( 'ok' !== ( $l['status'] ?? '' ) ) {
+				continue;
+			}
+			$hash          = substr( md5( 'af-link|' . $l['doc'] . '|' . (int) $l['loc'] . '|' . ( $l['text'] ?? '' ) ), 0, 16 );
+			$key           = $hash . '|' . $l['doc'] . '|' . (int) $l['loc'] . '|link';
+			$rows[ $key ]  = array(
+				'quote_ord'  => 0,
+				'doc'        => (string) $l['doc'],
+				'locator'    => (string) (int) $l['loc'],
+				'loc_num'    => (int) $l['loc'],
+				'basis'      => 'link',
+				'status'     => 'mention',
+				'cover'      => null,
+				'words'      => count( preg_split( '/\s+/u', trim( (string) ( $l['text'] ?? '' ) ), -1, PREG_SPLIT_NO_EMPTY ) ),
+				'quote_hash' => $hash,
+			);
+		}
 		return $rows;
 	}
 

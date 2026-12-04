@@ -185,7 +185,7 @@
 				li.appendChild( document.createTextNode( ' \u2014 ' + f.label ) );
 				li.appendChild( document.createElement( 'br' ) );
 				var q = document.createElement( 'em' );
-				q.textContent = '\u201C' + f.quote.replace( /^[\u201C"]/, '' ) + '\u2026\u201D';
+				q.textContent = f.shortcode ? f.quote : '\u201C' + f.quote.replace( /^[\u201C"]/, '' ) + '\u2026\u201D';
 				li.appendChild( q );
 				if ( f.ask ) {
 					var ask = document.createElement( 'div' );

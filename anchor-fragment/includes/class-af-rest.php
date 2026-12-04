@@ -998,7 +998,7 @@ class AF_Rest {
 					var row = el('div', null, 'padding:2px 0');
 					var label = el('span', null, 'display:inline-block;min-width:7em');
 					var link = el('a', e.title + ' ' + e.locator); if (e.link) { link.href = e.link; link.target = '_blank'; link.rel = 'noopener'; }
-					var how = e.basis === 'typed' ? 'author typed' : 'words match';
+					var how = e.basis === 'typed' ? 'author typed' : ( e.basis === 'link' ? 'link in post' : 'words match' );
 					var cov = e.cover !== null && e.cover !== undefined ? ', ' + Math.round(e.cover * 100) + '% of the words' : '';
 					label.textContent = how;
 					var state = el('span', null, 'margin-left:.6em;font-weight:600');

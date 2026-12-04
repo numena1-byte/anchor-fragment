@@ -48,12 +48,29 @@ class AF_Quote {
 	}
 
 	/**
+	 * The same quotation set inside a sentence: the words in curly quotation marks and the source in brackets after them.
+	 * It is a span, not a block, so the author can trim the words and put them in running text. The cite is plain text
+	 * the matcher reads like any typed cite ("(Amoris laetitia, no. 291)").
+	 *
+	 * @param array $p A result of AF_Service::passage().
+	 * @return string The inline markup.
+	 */
+	public static function render_inline( array $p ) {
+		$text  = trim( preg_replace( '/\s+/u', ' ', (string) $p['text'] ) );
+		$label = self::label( $p['title'], $p['locator'] );
+		return '<span class="' . self::CLASS_NAME . ' ' . self::CLASS_NAME . '--inline" data-af-doc="' . self::e( $p['doc'] ) . '" data-af-locator="' . self::e( $p['locator'] ) . '">'
+			. '&ldquo;' . self::e( $text ) . '&rdquo; (<cite><a href="' . self::e( $p['link'] ) . '" target="_blank" rel="noopener">' . self::e( $label ) . '</a></cite>)'
+			. '</span>';
+	}
+
+	/**
 	 * Layout only: no border, quote mark or colour, so the theme's own blockquote style is the one that shows.
 	 * The source line is set a little smaller than the quotation.
 	 */
 	public static function css() {
 		return 'blockquote.af-quote .af-quote__source{display:block;font-size:.875em;opacity:.85}'
-			. 'blockquote.af-quote .af-quote__source cite{font-style:normal}';
+			. 'blockquote.af-quote .af-quote__source cite{font-style:normal}'
+			. 'span.af-quote--inline cite{font-style:normal}';
 	}
 
 	/** Stand-in for a theme's blockquote style, used only on the admin test page where no theme CSS is loaded. */

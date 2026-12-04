@@ -299,8 +299,9 @@ class AF_Service {
 
 		$analyzer = new AF_Analyzer( self::registry() );
 		$analyzer->set_xref( AF_Xref::map() );
+		$links    = AF_Shortcode::links( $post->post_content, $analyzer );
 		$res      = $analyzer->analyze(
-			wpautop( $post->post_content ),
+			wpautop( AF_Shortcode::strip( $post->post_content, $analyzer ) ),
 			$tags,
 			function ( $doc_id ) {
 				return AF_Service::load_index_for_match( $doc_id );
@@ -315,6 +316,7 @@ class AF_Service {
 			'plugin_version' => AF_VERSION,
 			'translation'    => $translation,
 			'unindexed'      => $unindexed,
+			'links'          => $links,
 		) + $res;
 		update_option( 'af_match_' . $post->ID, $res, false );
 		if ( class_exists( 'AF_Graph' ) ) {
@@ -676,6 +678,7 @@ class AF_Service {
 				'fetch_ms' => 0,
 			);
 			$out['html'] = AF_Quote::render( $out );
+			$out['inline_html'] = AF_Quote::render_inline( $out );
 			return $out;
 		}
 		$url = ! empty( $doc['paras'][ $loc ]['url'] ) ? $doc['paras'][ $loc ]['url'] : $entry['url'];
@@ -712,6 +715,7 @@ class AF_Service {
 			'fetch_ms' => (int) round( ( microtime( true ) - $t0 ) * 1000 ),
 		);
 		$out['html'] = AF_Quote::render( $out );
+			$out['inline_html'] = AF_Quote::render_inline( $out );
 		return $out;
 	}
 
