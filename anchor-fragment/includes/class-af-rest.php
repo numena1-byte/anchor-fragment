@@ -540,7 +540,7 @@ class AF_Rest {
 		}
 		$base = plugins_url( 'assets/', AF_DIR . 'anchor-fragment.php' );
 		wp_enqueue_script( 'af-pdf-extract', $base . 'pdf-extract.js', array(), AF_VERSION, true );
-		wp_enqueue_script( 'af-add-pdf-text', $base . 'add-pdf-text.js', array( 'af-pdf-extract' ), AF_VERSION, true );
+		wp_enqueue_script( 'af-add-pdf-text', $base . 'add-pdf-text.js', array( 'af-pdf-extract', 'af-fetch' ), AF_VERSION, true );
 		wp_add_inline_script(
 			'af-add-pdf-text',
 			'window.afPdf = ' . wp_json_encode(

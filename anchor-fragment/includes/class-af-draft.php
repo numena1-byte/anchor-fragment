@@ -147,7 +147,7 @@ class AF_Draft {
 		if ( ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) || ! current_user_can( 'edit_posts' ) ) {
 			return;
 		}
-		wp_enqueue_script( 'af-draft-check', plugins_url( 'assets/draft-check.js', AF_DIR . 'anchor-fragment.php' ), array(), AF_VERSION, true );
+		wp_enqueue_script( 'af-draft-check', plugins_url( 'assets/draft-check.js', AF_DIR . 'anchor-fragment.php' ), array( 'af-fetch' ), AF_VERSION, true );
 		wp_add_inline_script(
 			'af-draft-check',
 			'window.afDraft = ' . wp_json_encode(

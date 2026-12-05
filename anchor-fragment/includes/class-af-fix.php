@@ -337,7 +337,7 @@ class AF_Fix {
 			};
 			var kind = 'conflict', last = null;
 			function el(tag, text, style) { var e = document.createElement(tag); if (text !== undefined && text !== null) { e.textContent = text; } if (style) { e.style.cssText = style; } return e; }
-			function api(url, opts) { opts = opts || {}; opts.headers = { 'X-WP-Nonce': cfg.nonce }; opts.credentials = 'same-origin'; return fetch(url, opts).then(function (r) { return r.json().then(function (j) { if (!r.ok) { throw new Error(j.message || 'request failed'); } return j; }); }); }
+			function api(url, opts) { opts = opts || {}; return afFetch(cfg, url, opts).then(function (r) { return r.json().then(function (j) { if (!r.ok) { throw new Error(j.message || 'request failed'); } return j; }); }); }
 
 			function drawKinds(counts) {
 				kindsBox.textContent = '';

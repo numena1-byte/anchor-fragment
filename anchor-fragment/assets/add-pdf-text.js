@@ -12,9 +12,9 @@
 
 	function api( method, query, body ) {
 		var url = cfg.rest + '?' + new URLSearchParams( query ).toString();
-		var opt = { method: method, headers: { 'X-WP-Nonce': cfg.nonce }, credentials: 'same-origin' };
+		var opt = { method: method, headers: {} };
 		if ( body ) { opt.headers[ 'Content-Type' ] = 'application/json'; opt.body = JSON.stringify( body ); }
-		return fetch( url, opt ).then( function ( r ) { return r.json().then( function ( j ) { if ( ! r.ok ) { throw new Error( j.message || 'Request failed.' ); } return j; } ); } );
+		return afFetch( cfg, url, opt ).then( function ( r ) { return r.json().then( function ( j ) { if ( ! r.ok ) { throw new Error( j.message || 'Request failed.' ); } return j; } ); } );
 	}
 
 	function loadInfo() {

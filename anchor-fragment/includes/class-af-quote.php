@@ -114,7 +114,7 @@ class AF_Quote {
 		if ( ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) || ! current_user_can( 'edit_posts' ) ) {
 			return;
 		}
-		wp_enqueue_script( 'af-insert-quote', plugins_url( 'assets/insert-quote.js', AF_DIR . 'anchor-fragment.php' ), array(), AF_VERSION, true );
+		wp_enqueue_script( 'af-insert-quote', plugins_url( 'assets/insert-quote.js', AF_DIR . 'anchor-fragment.php' ), array( 'af-fetch' ), AF_VERSION, true );
 		wp_add_inline_script(
 			'af-insert-quote',
 			'window.afQuote = ' . wp_json_encode(

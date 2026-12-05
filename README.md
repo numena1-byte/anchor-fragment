@@ -4,7 +4,7 @@ Commentary anchor plugin for Wordpress. Focused on Vatican documents for now. Lo
 ## Layout
 
 * `anchor-fragment/` – the WordPress plugin (this folder is what gets installed)
-* `tests/run.php`, `tests/match.php`, `tests/ingest.php` – local tests for the parser and fragment builder, the matcher, and the multi-page fetch (`php tests/run.php anchor-fragment`, and so on). `tests/shortcode.php` tests the link shortcode and the inline quotation; `tests/semantic.php` tests the second opinion; `node tests/worker.mjs` tests the reference Worker.
+* `tests/run.php`, `tests/match.php`, `tests/ingest.php` – local tests for the parser and fragment builder, the matcher, and the multi-page fetch (`php tests/run.php anchor-fragment`, and so on). `node tests/afetch.mjs anchor-fragment` tests the expired-token retry; `tests/shortcode.php` tests the link shortcode and the inline quotation; `tests/semantic.php` tests the second opinion; `node tests/worker.mjs` tests the reference Worker.
 * `worker/af-semantic-worker.js` – a reference second-opinion service (a Cloudflare Worker). Not part of the plugin.
 * `dist/anchor-fragment.zip` – built copy of the plugin, used to install on a staging site with `wp plugin install <raw URL pinned to a commit> --force`. It is build output: rebuild it from `anchor-fragment/` whenever the plugin changes.
 
@@ -50,6 +50,10 @@ A cite that starts the sentence right after a quotation and is its subject ("...
 ## 0.16.1
 
 On "Citations to fix", the filters are named "Citation and text disagree" and "Text not found".
+
+## 0.23.3: expired page token
+
+An editor tab or the "Citations to fix" page left open for many hours could show "Cookie check failed": WordPress gives each page a security token that expires, and the box, the quote dialog, the Yes/No answers and the fix page kept sending the old one. They now ask WordPress for a fresh token and repeat the request once. If that fails too, the login itself has expired and the message says so: "Your login has expired. Log in again in another tab, then try again." (`assets/af-fetch.js`, tested by `node tests/afetch.mjs anchor-fragment`.) The Anchor Fragment Test page under Tools has its own requests and is not changed.
 
 ## 0.23.0 to 0.23.2: link shortcode, inline quotation
 

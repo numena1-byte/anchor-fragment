@@ -228,10 +228,9 @@
 
 	function answer( f, ans, li ) {
 		li.style.opacity = '.5';
-		fetch( cfg.answer, {
+		afFetch( cfg, cfg.answer, {
 			method: 'POST',
-			credentials: 'same-origin',
-			headers: { 'X-WP-Nonce': cfg.nonce, 'Content-Type': 'application/json' },
+			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify( { post_id: postId(), hash: f.hash, doc: f.doc, loc: f.loc, answer: ans } )
 		} )
 			.then( function ( r ) { return r.json().then( function ( j ) { return { ok: r.ok, body: j }; } ); } )
@@ -250,10 +249,9 @@
 		last = sig;
 		var mine = ++seq;
 		show( [ p( 'Checking…', 'color:#646970' ) ] );
-		fetch( cfg.rest, {
+		afFetch( cfg, cfg.rest, {
 			method: 'POST',
-			credentials: 'same-origin',
-			headers: { 'X-WP-Nonce': cfg.nonce, 'Content-Type': 'application/json' },
+			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify( { content: content, tags: tags, title: title, post_id: postId() } )
 		} )
 			.then( function ( r ) { return r.json().then( function ( j ) { return { ok: r.ok, body: j }; } ); } )

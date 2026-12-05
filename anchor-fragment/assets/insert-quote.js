@@ -74,7 +74,7 @@
 		preview.textContent = '';
 		status.textContent = 'Fetching from the source…';
 		var q = new URLSearchParams( { doc: select.value, locator: number.value.replace( /\D/g, '' ) } );
-		fetch( cfg.rest + ( cfg.rest.indexOf( '?' ) < 0 ? '?' : '&' ) + q.toString(), { headers: { 'X-WP-Nonce': cfg.nonce }, credentials: 'same-origin' } )
+		afFetch( cfg, cfg.rest + ( cfg.rest.indexOf( '?' ) < 0 ? '?' : '&' ) + q.toString(), {} )
 			.then( function ( r ) { return r.json().then( function ( j ) { return { ok: r.ok, body: j }; } ); } )
 			.then( function ( res ) {
 				if ( ! res.ok ) { status.textContent = res.body.message || 'Request failed.'; return; }
