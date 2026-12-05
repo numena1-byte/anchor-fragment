@@ -12,7 +12,7 @@
 	var STATUS_NAMES = {
 		high: 'Words agree with the cite', medium: 'Edited quotation fits', cross_reference: 'Catechism cross-reference', low: 'Weak match', partial: 'Partly matches',
 		semantic: 'Second opinion agrees', conflict: 'Cite and words disagree', unchecked: 'Cite not checked', mention: 'Mention only', not_found: 'Words not found',
-		shared: 'Same words in several paragraphs', no_index: 'Document has no index', translation: 'Translation', ambiguous: 'Ambiguous'
+		shared: 'Same words in several texts', no_index: 'Document has no index', translation: 'Translation', ambiguous: 'Ambiguous'
 	};
 	var charts = [], cy = [];
 	var colorOf = {};
@@ -99,7 +99,7 @@
 	/* ---------------------------------------------------------------- bar charts */
 
 	function docsChart( v ) {
-		var c = card( 'Which documents get cited', 'Posts that cite at least one paragraph of each document. Hover for the number of different paragraphs.' );
+		var c = card( 'Which documents get cited', 'Posts that cite at least one text of each document. Hover for the number of different texts.' );
 		var b = chartBox( 40 + v.by_doc.length * 26 );
 		c.appendChild( b.box );
 		charts.push( new Chart( b.cv, {
@@ -107,7 +107,7 @@
 			data: { labels: v.by_doc.map( function ( d ) { return d.label; } ), datasets: [ { data: v.by_doc.map( function ( d ) { return d.posts; } ), backgroundColor: v.by_doc.map( function ( d ) { return fill( d.doc ); } ), borderRadius: 2 } ] },
 			options: Object.assign( barDefaults( true ), { plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: {
 				title: function ( it ) { return v.by_doc[ it[ 0 ].dataIndex ].title; },
-				label: function ( it ) { var d = v.by_doc[ it.dataIndex ]; return d.posts + ' posts, ' + d.paragraphs + ' different paragraphs'; }
+				label: function ( it ) { var d = v.by_doc[ it.dataIndex ]; return d.posts + ' posts, ' + d.paragraphs + ' different texts'; }
 			} } } } )
 		} ) );
 		return c;
@@ -143,7 +143,7 @@
 	}
 
 	function topChart( v, panel ) {
-		var c = card( 'Most cited paragraphs', 'The twenty paragraphs that the most posts cite. Click a bar to see the posts.' );
+		var c = card( 'Most cited texts', 'The twenty texts that the most posts cite. Click a bar to see the posts.' );
 		var b = chartBox( 40 + v.top.length * 24 );
 		c.appendChild( b.box );
 		var chart = new Chart( b.cv, {
@@ -170,14 +170,14 @@
 	}
 
 	function heatStrips( v, panel ) {
-		var c = card( 'Which parts of each document get quoted', 'One strip per document, from its first paragraph to its last. A darker mark is a paragraph cited by more posts; grey is never cited. Hover for the paragraph, click to see the posts.', true );
+		var c = card( 'Which parts of each document get quoted', 'One strip per document, from its first text to its last. A darker mark is a text cited by more posts; grey is never cited. Hover for the paragraph, click to see the posts.', true );
 		var top = 1;
 		v.heat.forEach( function ( h ) { Object.keys( h.cells ).forEach( function ( k ) { top = Math.max( top, h.cells[ k ] ); } ); } );
 		v.heat.forEach( function ( h ) {
 			var row = el( 'div', { style: 'display:flex;align-items:center;gap:.75em;margin:.35em 0' } );
 			row.appendChild( el( 'div', { style: 'width:13em;text-align:right;font-weight:600;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, h.label ) );
 			var wrap = el( 'div', { style: 'flex:1;min-width:0' } );
-			var cv = el( 'canvas', { style: 'width:100%;height:22px;display:block;cursor:pointer', role: 'img', 'aria-label': h.label + ': ' + h.cited + ' of ' + h.count + ' paragraphs cited' } );
+			var cv = el( 'canvas', { style: 'width:100%;height:22px;display:block;cursor:pointer', role: 'img', 'aria-label': h.label + ': ' + h.cited + ' of ' + h.count + ' texts cited' } );
 			wrap.appendChild( cv );
 			row.appendChild( wrap );
 			row.appendChild( el( 'div', { style: 'width:9em;color:#646970;flex:none' }, h.cited + ' of ' + h.count ) );
@@ -209,11 +209,11 @@
 			cv.addEventListener( 'click', function ( e ) {
 				var k = colAt( e );
 				if ( ! k || ! k.n ) { return; }
-				panel.show( h.label + ' ' + k.at + ': cited by ' + k.n + ' post' + ( 1 === k.n ? '' : 's' ) + ( k.from !== k.to ? ' (the busiest of paragraphs ' + k.from + '–' + k.to + ')' : '' ), [ { title: 'Loading…', url: '#' } ] );
+				panel.show( h.label + ' ' + k.at + ': cited by ' + k.n + ' post' + ( 1 === k.n ? '' : 's' ) + ( k.from !== k.to ? ' (the busiest of texts ' + k.from + '–' + k.to + ')' : '' ), [ { title: 'Loading…', url: '#' } ] );
 				var q = new URLSearchParams( { doc: h.doc, locator: String( k.at ), status: scopeSel.value || '' } );
 				afFetch( cfg, cfg.graph + '?' + q.toString(), {} ).then( function ( r ) { return r.json(); } ).then( function ( j ) {
 					var posts = ( j.posts || [] ).slice( 0, 30 );
-					panel.show( h.label + ' ' + k.at + ': cited by ' + k.n + ' post' + ( 1 === k.n ? '' : 's' ) + ( k.from !== k.to ? ' (the busiest of paragraphs ' + k.from + '–' + k.to + ')' : '' ), posts.map( function ( p ) { return { title: p.title, url: p.url }; } ), ( j.posts || [] ).length > 30 ? 'Showing 30.' : '' );
+					panel.show( h.label + ' ' + k.at + ': cited by ' + k.n + ' post' + ( 1 === k.n ? '' : 's' ) + ( k.from !== k.to ? ' (the busiest of texts ' + k.from + '–' + k.to + ')' : '' ), posts.map( function ( p ) { return { title: p.title, url: p.url }; } ), ( j.posts || [] ).length > 30 ? 'Showing 30.' : '' );
 				} ).catch( function () { panel.show( 'Could not load the posts.', [] ); } );
 			} );
 		} );
@@ -297,10 +297,10 @@
 	function paraNetwork( v, panel ) {
 		var nodes = v.para_network.nodes.map( function ( p ) { return { doc: p.doc, label: p.label, posts: p.posts, key: p.key, list: p.list }; } );
 		var top = Math.max.apply( null, v.para_network.edges.map( function ( e ) { return e.posts; } ).concat( [ 1 ] ) );
-		return network( 'Paragraphs cited together',
-			'The forty most cited paragraphs. A line joins two paragraphs that the same posts cite together; thicker means more posts. Circles are coloured by document, so you can see which paragraphs of different documents travel together. Click a circle for its posts.',
+		return network( 'Texts cited together',
+			'The forty most cited texts. A line joins two texts that the same posts cite together; thicker means more posts. Circles are coloured by document, so you can see which texts of different documents travel together. Click a circle for its posts.',
 			nodes, v.para_network.edges,
-			{ id: function ( n ) { return n.key; }, slider: 'Show links shared by at least', max: Math.min( top, 20 ), start: Math.min( 2, top ), noun: 'paragraphs', height: 560,
+			{ id: function ( n ) { return n.key; }, slider: 'Show links shared by at least', max: Math.min( top, 20 ), start: Math.min( 2, top ), noun: 'texts', height: 560,
 			  onNode: function ( n ) { panel.show( n.label + ': cited by ' + n.posts + ' posts', n.list, n.posts > n.list.length ? 'Showing the ' + n.list.length + ' most recent.' : '' ); } },
 			panel );
 	}
@@ -314,7 +314,7 @@
 		if ( ! v.posts ) { body.appendChild( el( 'p', {}, 'No citations in the graph yet. Match some posts first.' ) ); return; }
 		colorOf = {}; patOf = {}; fillCache = {};
 		v.by_doc.forEach( function ( d, i ) { colorOf[ d.doc ] = PALETTE[ i % PALETTE.length ]; if ( i >= PALETTE.length ) { patOf[ d.doc ] = PATTERNS[ ( Math.floor( i / PALETTE.length ) - 1 ) % PATTERNS.length ]; } } );
-		statusEl.textContent = v.posts + ' posts, ' + v.paragraphs + ' paragraphs';
+		statusEl.textContent = v.posts + ' posts, ' + v.paragraphs + ' texts';
 		grid = el( 'div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:0 1.25em;max-width:1400px' } );
 		body.appendChild( grid );
 		grid.appendChild( docsChart( v ) );

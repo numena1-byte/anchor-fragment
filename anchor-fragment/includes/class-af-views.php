@@ -273,7 +273,7 @@ class AF_Views {
 		?>
 		<div class="wrap" id="af-views">
 			<h1>Citation views</h1>
-			<p style="max-width:56em">The citation graph drawn as charts. Each count is a post, not a quotation: a post that cites a paragraph three times counts once. The numbers follow the review filter: <strong>confident</strong> edges are the ones the matcher or a reviewer stands behind; <strong>with weaker matches</strong> adds low, partial and second-opinion edges.</p>
+			<p style="max-width:56em">The citation graph drawn as charts. Each count is a post, not a quotation: a post that cites a text three times counts once. The numbers follow the review filter: <strong>confident</strong> edges are the ones the matcher or a reviewer stands behind; <strong>with weaker matches</strong> adds low, partial and second-opinion edges.</p>
 			<p><label>Show <select id="af-views-scope"><option value="">Confident edges</option><option value="weaker">With weaker matches</option></select></label> <span id="af-views-status" aria-live="polite" style="margin-left:1em;color:#646970"></span></p>
 			<div id="af-views-body"></div>
 		</div>

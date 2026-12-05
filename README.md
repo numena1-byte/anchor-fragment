@@ -51,6 +51,10 @@ A cite that starts the sentence right after a quotation and is its subject ("...
 
 On "Citations to fix", the filters are named "Citation and text disagree" and "Text not found".
 
+## 0.24.3: terminology
+
+Words used on screen: posts cite documents. A section of a post is a "paragraph"; a section of a document is a "text" (headlines may be exceptions). Citation views follows this now; the other screens still say "paragraph" for document sections and will be changed as they are touched.
+
 ## 0.24.2: registry ids as labels
 
 Citation views labels documents by registry id ("dei-verbum") instead of the short code, because two documents share "DV".
