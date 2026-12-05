@@ -16,6 +16,7 @@
 	};
 	var charts = [], cy = [];
 	var colorOf = {};
+	var grid = null; // cards attach themselves here as soon as they are made: Chart.js and Cytoscape need an attached element
 
 	function el( tag, attrs, text ) {
 		var n = document.createElement( tag );
@@ -28,6 +29,7 @@
 		var c = el( 'section', { style: 'background:#fff;border:1px solid #c3c4c7;border-radius:4px;padding:1em 1.25em;margin:0 0 1.25em;' + ( wide ? 'grid-column:1/-1' : '' ) } );
 		c.appendChild( el( 'h2', { style: 'margin:0 0 .25em;font-size:1.1em' }, title ) );
 		if ( note ) { c.appendChild( el( 'p', { style: 'margin:0 0 .75em;color:#50575e;max-width:60em' }, note ) ); }
+		if ( grid ) { grid.appendChild( c ); }
 		return c;
 	}
 
@@ -283,7 +285,7 @@
 		colorOf = {};
 		v.by_doc.forEach( function ( d, i ) { colorOf[ d.doc ] = PALETTE[ i % PALETTE.length ]; } );
 		statusEl.textContent = v.posts + ' posts, ' + v.paragraphs + ' paragraphs';
-		var grid = el( 'div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:0 1.25em;max-width:1400px' } );
+		grid = el( 'div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:0 1.25em;max-width:1400px' } );
 		body.appendChild( grid );
 		grid.appendChild( docsChart( v ) );
 		grid.appendChild( statusChart( v ) );
