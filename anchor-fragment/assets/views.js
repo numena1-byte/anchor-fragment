@@ -16,6 +16,35 @@
 	};
 	var charts = [], cy = [];
 	var colorOf = {};
+	// Beyond the palette a colour is used again with a pattern on it, so no two documents look alike.
+	var PATTERNS = [ 'stripes', 'dots', 'cross', 'lines' ];
+	var patOf = {}, fillCache = {};
+	function patternSvg( kind, base ) {
+		var w = '#fff', d;
+		if ( 'dots' === kind ) { d = '<circle cx="3" cy="3" r="1.6" fill="' + w + '"/><circle cx="9" cy="9" r="1.6" fill="' + w + '"/>'; }
+		else if ( 'cross' === kind ) { d = '<path d="M0 0L12 12M12 0L0 12" stroke="' + w + '" stroke-width="1.4"/>'; }
+		else if ( 'lines' === kind ) { d = '<path d="M0 3H12M0 9H12" stroke="' + w + '" stroke-width="2"/>'; }
+		else { d = '<path d="M-2 2L2 -2M0 12L12 0M10 14L14 10" stroke="' + w + '" stroke-width="2.4"/>'; }
+		return '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><rect width="12" height="12" fill="' + base + '"/>' + d + '</svg>';
+	}
+	function svgUrl( doc ) { return patOf[ doc ] ? 'data:image/svg+xml;utf8,' + encodeURIComponent( patternSvg( patOf[ doc ], colorOf[ doc ] ) ) : null; }
+	// What a Chart.js bar is filled with: the plain colour, or a canvas pattern.
+	function fill( doc ) {
+		if ( ! patOf[ doc ] ) { return colorOf[ doc ]; }
+		if ( ! fillCache[ doc ] ) {
+			var cv = document.createElement( 'canvas' ), g;
+			cv.width = cv.height = 12;
+			g = cv.getContext( '2d' );
+			g.fillStyle = colorOf[ doc ]; g.fillRect( 0, 0, 12, 12 );
+			g.strokeStyle = g.fillStyle = '#fff'; g.lineWidth = 1.5;
+			if ( 'dots' === patOf[ doc ] ) { [ [ 3, 3 ], [ 9, 9 ] ].forEach( function ( p ) { g.beginPath(); g.arc( p[ 0 ], p[ 1 ], 1.6, 0, 7 ); g.fill(); } ); }
+			else if ( 'cross' === patOf[ doc ] ) { g.beginPath(); g.moveTo( 0, 0 ); g.lineTo( 12, 12 ); g.moveTo( 12, 0 ); g.lineTo( 0, 12 ); g.stroke(); }
+			else if ( 'lines' === patOf[ doc ] ) { g.lineWidth = 2; g.beginPath(); g.moveTo( 0, 3 ); g.lineTo( 12, 3 ); g.moveTo( 0, 9 ); g.lineTo( 12, 9 ); g.stroke(); }
+			else { g.lineWidth = 2.4; g.beginPath(); g.moveTo( -2, 2 ); g.lineTo( 2, -2 ); g.moveTo( 0, 12 ); g.lineTo( 12, 0 ); g.moveTo( 10, 14 ); g.lineTo( 14, 10 ); g.stroke(); }
+			fillCache[ doc ] = document.createElement( 'canvas' ).getContext( '2d' ).createPattern( cv, 'repeat' );
+		}
+		return fillCache[ doc ];
+	}
 	var grid = null; // cards attach themselves here as soon as they are made: Chart.js and Cytoscape need an attached element
 
 	function el( tag, attrs, text ) {
@@ -75,7 +104,7 @@
 		c.appendChild( b.box );
 		charts.push( new Chart( b.cv, {
 			type: 'bar',
-			data: { labels: v.by_doc.map( function ( d ) { return d.label; } ), datasets: [ { data: v.by_doc.map( function ( d ) { return d.posts; } ), backgroundColor: v.by_doc.map( function ( d ) { return colorOf[ d.doc ]; } ), borderRadius: 2 } ] },
+			data: { labels: v.by_doc.map( function ( d ) { return d.label; } ), datasets: [ { data: v.by_doc.map( function ( d ) { return d.posts; } ), backgroundColor: v.by_doc.map( function ( d ) { return fill( d.doc ); } ), borderRadius: 2 } ] },
 			options: Object.assign( barDefaults( true ), { plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: {
 				title: function ( it ) { return v.by_doc[ it[ 0 ].dataIndex ].title; },
 				label: function ( it ) { var d = v.by_doc[ it.dataIndex ]; return d.posts + ' posts, ' + d.paragraphs + ' different paragraphs'; }
@@ -103,7 +132,7 @@
 		var b = chartBox( 300 );
 		c.appendChild( b.box );
 		var ds = v.by_year.series.map( function ( s ) {
-			return { label: s.label, data: s.values, backgroundColor: '_other' === s.doc ? '#c3c8ce' : colorOf[ s.doc ], borderRadius: 1 };
+			return { label: s.label, data: s.values, backgroundColor: '_other' === s.doc ? '#c3c8ce' : fill( s.doc ), borderRadius: 1 };
 		} );
 		charts.push( new Chart( b.cv, {
 			type: 'bar',
@@ -119,7 +148,7 @@
 		c.appendChild( b.box );
 		var chart = new Chart( b.cv, {
 			type: 'bar',
-			data: { labels: v.top.map( function ( p ) { return p.label; } ), datasets: [ { data: v.top.map( function ( p ) { return p.posts; } ), backgroundColor: v.top.map( function ( p ) { return colorOf[ p.doc ]; } ), borderRadius: 2 } ] },
+			data: { labels: v.top.map( function ( p ) { return p.label; } ), datasets: [ { data: v.top.map( function ( p ) { return p.posts; } ), backgroundColor: v.top.map( function ( p ) { return fill( p.doc ); } ), borderRadius: 2 } ] },
 			options: Object.assign( barDefaults( true ), {
 				plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: { label: function ( it ) { return it.raw + ' posts'; } } } },
 				onClick: function ( e, els ) { if ( els.length ) { var p = v.top[ els[ 0 ].index ]; panel.show( p.label + ': cited by ' + p.posts + ' posts', p.list, p.posts > p.list.length ? 'Showing the ' + p.list.length + ' most recent.' : '' ); } },
@@ -218,6 +247,7 @@
 			style: [
 				{ selector: 'node', style: { 'background-color': 'data(color)', label: 'data(label)', 'font-size': 11, color: '#1d2327', 'text-valign': 'bottom', 'text-margin-y': 3, width: 'data(size)', height: 'data(size)', 'border-width': 1, 'border-color': '#fff', 'text-background-color': '#fcfcfd', 'text-background-opacity': .8, 'text-background-padding': 1 } },
 				{ selector: 'edge', style: { width: 'data(w)', 'line-color': '#9aa5b1', opacity: .55, 'curve-style': 'haystack', 'haystack-radius': 0 } },
+				{ selector: 'node[img]', style: { 'background-image': 'data(img)', 'background-fit': 'none', 'background-repeat': 'repeat', 'background-width': 12, 'background-height': 12 } },
 				{ selector: 'node:selected', style: { 'border-width': 3, 'border-color': '#1d2327' } },
 				{ selector: '.dim', style: { opacity: .12 } },
 				{ selector: 'edge.hl', style: { opacity: .95, 'line-color': '#2271b1' } }
@@ -232,7 +262,7 @@
 			var use = edges.filter( function ( e ) { return e.posts >= min; } );
 			use.forEach( function ( e ) { linked[ e.a ] = true; linked[ e.b ] = true; } );
 			var shown = nodes.filter( function ( n ) { return opts.keepAll || linked[ opts.id( n ) ]; } );
-			shown.forEach( function ( n ) { els.push( { data: { id: opts.id( n ), label: n.label, color: colorOf[ n.doc ], size: 14 + 34 * Math.sqrt( n.posts / maxPosts ), n: n } } ); } );
+			shown.forEach( function ( n ) { els.push( { data: { id: opts.id( n ), label: n.label, color: colorOf[ n.doc ], img: svgUrl( n.doc ), size: 14 + 34 * Math.sqrt( n.posts / maxPosts ), n: n } } ); } );
 			use.forEach( function ( e ) { els.push( { data: { id: e.a + '~' + e.b, source: e.a, target: e.b, w: 1 + 7 * ( e.posts / maxEdge ), posts: e.posts } } ); } );
 			inst.elements().remove();
 			inst.add( els );
@@ -282,8 +312,8 @@
 		cy.forEach( function ( c ) { c.destroy(); } ); cy = [];
 		body.textContent = '';
 		if ( ! v.posts ) { body.appendChild( el( 'p', {}, 'No citations in the graph yet. Match some posts first.' ) ); return; }
-		colorOf = {};
-		v.by_doc.forEach( function ( d, i ) { colorOf[ d.doc ] = PALETTE[ i % PALETTE.length ]; } );
+		colorOf = {}; patOf = {}; fillCache = {};
+		v.by_doc.forEach( function ( d, i ) { colorOf[ d.doc ] = PALETTE[ i % PALETTE.length ]; if ( i >= PALETTE.length ) { patOf[ d.doc ] = PATTERNS[ ( Math.floor( i / PALETTE.length ) - 1 ) % PATTERNS.length ]; } } );
 		statusEl.textContent = v.posts + ' posts, ' + v.paragraphs + ' paragraphs';
 		grid = el( 'div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:0 1.25em;max-width:1400px' } );
 		body.appendChild( grid );
