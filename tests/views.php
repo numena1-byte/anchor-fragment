@@ -22,7 +22,7 @@ $v = AF_Views::compute( $rows, $reg );
 check( '1 posts and paragraphs counted once each', 4 === $v['posts'] && 5 === $v['paragraphs'], json_encode( array( $v['posts'], $v['paragraphs'] ) ) );
 $bd = array_column( $v['by_doc'], null, 'doc' );
 check( '2 posts per document, most cited first', 'aa' === $v['by_doc'][0]['doc'] && 3 === $bd['aa']['posts'] && 3 === $bd['bb']['posts'] && 1 === $bd['cc']['posts'] && 2 === $bd['aa']['paragraphs'], json_encode( $v['by_doc'] ) );
-check( '3 a document with no short code is labelled by its title', 'Second Charter' === $bd['bb']['label'] && 'FL' === $bd['aa']['label'] );
+check( '3 documents are labelled by their registry id, which is unique', 'bb' === $bd['bb']['label'] && 'aa' === $bd['aa']['label'] );
 check( '4 years in order, with posts per document', array( 2020, 2021, 2022 ) === $v['by_year']['years'], json_encode( $v['by_year']['years'] ) );
 $ser = array_column( $v['by_year']['series'], 'values', 'doc' );
 check( '5 posts per year by document', array( 1, 2, 0 ) === $ser['aa'] && array( 1, 1, 1 ) === $ser['bb'] && array( 0, 1, 0 ) === $ser['cc'], json_encode( $ser ) );

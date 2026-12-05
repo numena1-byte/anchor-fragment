@@ -51,6 +51,10 @@ A cite that starts the sentence right after a quotation and is its subject ("...
 
 On "Citations to fix", the filters are named "Citation and text disagree" and "Text not found".
 
+## 0.24.2: registry ids as labels
+
+Citation views labels documents by registry id ("dei-verbum") instead of the short code, because two documents share "DV".
+
 ## 0.24.1: patterns when colours run out
 
 In Citation views, documents beyond the 14 palette colours reuse a colour with a pattern (stripes, then dots, cross-hatch, lines), in the charts and on the network circles.

@@ -175,7 +175,7 @@
 		v.heat.forEach( function ( h ) { Object.keys( h.cells ).forEach( function ( k ) { top = Math.max( top, h.cells[ k ] ); } ); } );
 		v.heat.forEach( function ( h ) {
 			var row = el( 'div', { style: 'display:flex;align-items:center;gap:.75em;margin:.35em 0' } );
-			row.appendChild( el( 'div', { style: 'width:5.5em;text-align:right;font-weight:600;flex:none' }, h.label ) );
+			row.appendChild( el( 'div', { style: 'width:13em;text-align:right;font-weight:600;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, h.label ) );
 			var wrap = el( 'div', { style: 'flex:1;min-width:0' } );
 			var cv = el( 'canvas', { style: 'width:100%;height:22px;display:block;cursor:pointer', role: 'img', 'aria-label': h.label + ': ' + h.cited + ' of ' + h.count + ' paragraphs cited' } );
 			wrap.appendChild( cv );

@@ -55,7 +55,8 @@ class AF_Views {
 			$paras_by_doc[ $doc ][ (int) $loc ] = count( $posts );
 		}
 		$label = function ( $doc ) use ( $registry ) {
-			return ! empty( $registry[ $doc ]['short'] ) ? (string) $registry[ $doc ]['short'] : ( isset( $registry[ $doc ]['title'] ) ? (string) $registry[ $doc ]['title'] : (string) $doc );
+			// The registry id (e.g. "dei-verbum"): unique, unlike the short codes, two of which are both "DV".
+			return (string) $doc;
 		};
 
 		// Posts per document.
