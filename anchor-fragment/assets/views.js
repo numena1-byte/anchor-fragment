@@ -1,0 +1,307 @@
+/* Citation views (Tools > Citation views): the citation graph as charts and networks. Needs afViews = { rest, graph, nonce },
+   afFetch, Chart (Chart.js) and cytoscape (Cytoscape.js). The numbers come from AF_Views::compute(); this file only draws them. */
+( function () {
+	'use strict';
+	var cfg = window.afViews;
+	var body = document.getElementById( 'af-views-body' );
+	var scopeSel = document.getElementById( 'af-views-scope' );
+	var statusEl = document.getElementById( 'af-views-status' );
+	if ( ! cfg || ! body || ! window.Chart || ! window.cytoscape ) { return; }
+
+	var PALETTE = [ '#2b6cb0', '#d97706', '#0f9d77', '#b83280', '#c05621', '#5a67d8', '#2c7a7b', '#975a16', '#6b46c1', '#4a5568', '#9b2c2c', '#38a169', '#805ad5', '#718096' ];
+	var STATUS_NAMES = {
+		high: 'Words agree with the cite', medium: 'Edited quotation fits', cross_reference: 'Catechism cross-reference', low: 'Weak match', partial: 'Partly matches',
+		semantic: 'Second opinion agrees', conflict: 'Cite and words disagree', unchecked: 'Cite not checked', mention: 'Mention only', not_found: 'Words not found',
+		shared: 'Same words in several paragraphs', no_index: 'Document has no index', translation: 'Translation', ambiguous: 'Ambiguous'
+	};
+	var charts = [], cy = [];
+	var colorOf = {};
+
+	function el( tag, attrs, text ) {
+		var n = document.createElement( tag );
+		Object.keys( attrs || {} ).forEach( function ( k ) { if ( 'style' === k ) { n.style.cssText = attrs[ k ]; } else { n.setAttribute( k, attrs[ k ] ); } } );
+		if ( undefined !== text && null !== text ) { n.textContent = text; }
+		return n;
+	}
+
+	function card( title, note, wide ) {
+		var c = el( 'section', { style: 'background:#fff;border:1px solid #c3c4c7;border-radius:4px;padding:1em 1.25em;margin:0 0 1.25em;' + ( wide ? 'grid-column:1/-1' : '' ) } );
+		c.appendChild( el( 'h2', { style: 'margin:0 0 .25em;font-size:1.1em' }, title ) );
+		if ( note ) { c.appendChild( el( 'p', { style: 'margin:0 0 .75em;color:#50575e;max-width:60em' }, note ) ); }
+		return c;
+	}
+
+	function postsPanel() {
+		var d = el( 'div', { style: 'margin-top:.75em;padding:.6em .9em;background:#f6f7f7;border-left:3px solid #2271b1;display:none' } );
+		d.show = function ( heading, posts, more ) {
+			d.textContent = '';
+			d.style.display = 'block';
+			d.appendChild( el( 'strong', {}, heading ) );
+			var ul = el( 'ul', { style: 'margin:.4em 0 0 1.2em;list-style:disc' } );
+			posts.forEach( function ( p ) {
+				var li = el( 'li' );
+				var a = el( 'a', { href: p.url || '#', target: '_blank', rel: 'noopener' }, p.title || ( '#' + ( p.id || p.post_id ) ) );
+				li.appendChild( a );
+				ul.appendChild( li );
+			} );
+			d.appendChild( ul );
+			if ( more ) { d.appendChild( el( 'p', { style: 'margin:.4em 0 0;color:#646970' }, more ) ); }
+		};
+		return d;
+	}
+
+	function chartBox( h ) {
+		var box = el( 'div', { style: 'position:relative;height:' + h + 'px' } );
+		var cv = el( 'canvas' );
+		box.appendChild( cv );
+		return { box: box, cv: cv };
+	}
+
+	function barDefaults( horizontal ) {
+		return {
+			indexAxis: horizontal ? 'y' : 'x', responsive: true, maintainAspectRatio: false,
+			plugins: { legend: { display: false }, tooltip: { displayColors: false } },
+			scales: { x: { grid: { color: '#eef0f2' }, ticks: { precision: 0 } }, y: { grid: { display: ! horizontal ? true : false, color: '#eef0f2' }, ticks: { precision: 0 } } }
+		};
+	}
+
+	/* ---------------------------------------------------------------- bar charts */
+
+	function docsChart( v ) {
+		var c = card( 'Which documents get cited', 'Posts that cite at least one paragraph of each document. Hover for the number of different paragraphs.' );
+		var b = chartBox( 40 + v.by_doc.length * 26 );
+		c.appendChild( b.box );
+		charts.push( new Chart( b.cv, {
+			type: 'bar',
+			data: { labels: v.by_doc.map( function ( d ) { return d.label; } ), datasets: [ { data: v.by_doc.map( function ( d ) { return d.posts; } ), backgroundColor: v.by_doc.map( function ( d ) { return colorOf[ d.doc ]; } ), borderRadius: 2 } ] },
+			options: Object.assign( barDefaults( true ), { plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: {
+				title: function ( it ) { return v.by_doc[ it[ 0 ].dataIndex ].title; },
+				label: function ( it ) { var d = v.by_doc[ it.dataIndex ]; return d.posts + ' posts, ' + d.paragraphs + ' different paragraphs'; }
+			} } } } )
+		} ) );
+		return c;
+	}
+
+	function statusChart( v ) {
+		var c = card( 'How sure the matcher is', 'Every edge in the graph by what the matcher concluded, whichever view is chosen above. The graph keeps them all; the other charts here use only the confident ones unless you pick the wider view.' );
+		var rows = v.status_mix.slice();
+		var b = chartBox( 40 + rows.length * 26 );
+		c.appendChild( b.box );
+		var strong = { high: 1, medium: 1, cross_reference: 1 };
+		charts.push( new Chart( b.cv, {
+			type: 'bar',
+			data: { labels: rows.map( function ( r ) { return STATUS_NAMES[ r.status ] || r.status; } ), datasets: [ { data: rows.map( function ( r ) { return +r.edges; } ), backgroundColor: rows.map( function ( r ) { return strong[ r.status ] ? '#2b6cb0' : '#a7b1bd'; } ), borderRadius: 2 } ] },
+			options: Object.assign( barDefaults( true ), { plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: { label: function ( it ) { return it.raw + ' edges'; } } } } } )
+		} ) );
+		return c;
+	}
+
+	function yearChart( v ) {
+		var c = card( 'Citations over the years', 'Posts per year that cite each document (the six most cited, the rest together). A post counts under the year it was published.' );
+		var b = chartBox( 300 );
+		c.appendChild( b.box );
+		var ds = v.by_year.series.map( function ( s ) {
+			return { label: s.label, data: s.values, backgroundColor: '_other' === s.doc ? '#c3c8ce' : colorOf[ s.doc ], borderRadius: 1 };
+		} );
+		charts.push( new Chart( b.cv, {
+			type: 'bar',
+			data: { labels: v.by_year.years.map( String ), datasets: ds },
+			options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } }, scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, grid: { color: '#eef0f2' }, ticks: { precision: 0 } } } }
+		} ) );
+		return c;
+	}
+
+	function topChart( v, panel ) {
+		var c = card( 'Most cited paragraphs', 'The twenty paragraphs that the most posts cite. Click a bar to see the posts.' );
+		var b = chartBox( 40 + v.top.length * 24 );
+		c.appendChild( b.box );
+		var chart = new Chart( b.cv, {
+			type: 'bar',
+			data: { labels: v.top.map( function ( p ) { return p.label; } ), datasets: [ { data: v.top.map( function ( p ) { return p.posts; } ), backgroundColor: v.top.map( function ( p ) { return colorOf[ p.doc ]; } ), borderRadius: 2 } ] },
+			options: Object.assign( barDefaults( true ), {
+				plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: { label: function ( it ) { return it.raw + ' posts'; } } } },
+				onClick: function ( e, els ) { if ( els.length ) { var p = v.top[ els[ 0 ].index ]; panel.show( p.label + ': cited by ' + p.posts + ' posts', p.list, p.posts > p.list.length ? 'Showing the ' + p.list.length + ' most recent.' : '' ); } },
+				onHover: function ( e, els ) { e.native.target.style.cursor = els.length ? 'pointer' : 'default'; }
+			} )
+		} );
+		charts.push( chart );
+		c.appendChild( panel );
+		return c;
+	}
+
+	/* ---------------------------------------------------------------- heat strips */
+
+	function shade( n, top ) {
+		if ( ! n ) { return '#eef0f2'; }
+		var t = Math.log( 1 + n ) / Math.log( 1 + Math.max( top, 2 ) );
+		var l = 82 - Math.round( t * 52 ); // light blue to deep blue
+		return 'hsl(212,70%,' + l + '%)';
+	}
+
+	function heatStrips( v, panel ) {
+		var c = card( 'Which parts of each document get quoted', 'One strip per document, from its first paragraph to its last. A darker mark is a paragraph cited by more posts; grey is never cited. Hover for the paragraph, click to see the posts.', true );
+		var top = 1;
+		v.heat.forEach( function ( h ) { Object.keys( h.cells ).forEach( function ( k ) { top = Math.max( top, h.cells[ k ] ); } ); } );
+		v.heat.forEach( function ( h ) {
+			var row = el( 'div', { style: 'display:flex;align-items:center;gap:.75em;margin:.35em 0' } );
+			row.appendChild( el( 'div', { style: 'width:5.5em;text-align:right;font-weight:600;flex:none' }, h.label ) );
+			var wrap = el( 'div', { style: 'flex:1;min-width:0' } );
+			var cv = el( 'canvas', { style: 'width:100%;height:22px;display:block;cursor:pointer', role: 'img', 'aria-label': h.label + ': ' + h.cited + ' of ' + h.count + ' paragraphs cited' } );
+			wrap.appendChild( cv );
+			row.appendChild( wrap );
+			row.appendChild( el( 'div', { style: 'width:9em;color:#646970;flex:none' }, h.cited + ' of ' + h.count ) );
+			c.appendChild( row );
+			var cols = [];
+			function draw() {
+				var W = Math.max( 200, Math.floor( wrap.clientWidth ) ), H = 22, dpr = window.devicePixelRatio || 1;
+				cv.width = W * dpr; cv.height = H * dpr;
+				var g = cv.getContext( '2d' );
+				g.scale( dpr, dpr );
+				g.fillStyle = '#eef0f2'; g.fillRect( 0, 0, W, H );
+				cols = [];
+				// One column of pixels covers a run of paragraphs when there are more paragraphs than pixels; it shows the run's busiest one.
+				var per = h.count / W;
+				for ( var x = 0; x < W; x++ ) {
+					var from = Math.floor( x * per ) + 1, to = Math.max( from, Math.floor( ( x + 1 ) * per ) ), best = 0, at = from;
+					for ( var p = from; p <= to; p++ ) { var n = h.cells[ p ] || 0; if ( n > best ) { best = n; at = p; } }
+					cols.push( { from: from, to: to, n: best, at: at } );
+					if ( best ) { g.fillStyle = shade( best, top ); g.fillRect( x, 0, 1, H ); }
+				}
+			}
+			draw();
+			window.addEventListener( 'resize', draw );
+			function colAt( e ) { var r = cv.getBoundingClientRect(); var x = Math.min( cols.length - 1, Math.max( 0, Math.floor( ( e.clientX - r.left ) / r.width * cols.length ) ) ); return cols[ x ]; }
+			cv.addEventListener( 'mousemove', function ( e ) {
+				var k = colAt( e );
+				if ( k ) { cv.title = h.label + ' ' + ( k.from === k.to ? k.from : k.from + '–' + k.to ) + ( k.n ? ': cited by ' + k.n + ' post' + ( 1 === k.n ? '' : 's' ) : ': not cited' ); }
+			} );
+			cv.addEventListener( 'click', function ( e ) {
+				var k = colAt( e );
+				if ( ! k || ! k.n ) { return; }
+				panel.show( h.label + ' ' + k.at + ': cited by ' + k.n + ' post' + ( 1 === k.n ? '' : 's' ) + ( k.from !== k.to ? ' (the busiest of paragraphs ' + k.from + '–' + k.to + ')' : '' ), [ { title: 'Loading…', url: '#' } ] );
+				var q = new URLSearchParams( { doc: h.doc, locator: String( k.at ), status: scopeSel.value || '' } );
+				afFetch( cfg, cfg.graph + '?' + q.toString(), {} ).then( function ( r ) { return r.json(); } ).then( function ( j ) {
+					var posts = ( j.posts || [] ).slice( 0, 30 );
+					panel.show( h.label + ' ' + k.at + ': cited by ' + k.n + ' post' + ( 1 === k.n ? '' : 's' ) + ( k.from !== k.to ? ' (the busiest of paragraphs ' + k.from + '–' + k.to + ')' : '' ), posts.map( function ( p ) { return { title: p.title, url: p.url }; } ), ( j.posts || [] ).length > 30 ? 'Showing 30.' : '' );
+				} ).catch( function () { panel.show( 'Could not load the posts.', [] ); } );
+			} );
+		} );
+		c.appendChild( panel );
+		return c;
+	}
+
+	/* ---------------------------------------------------------------- networks */
+
+	function network( title, note, nodes, edges, opts, panel ) {
+		var c = card( title, note, true );
+		var ctl = el( 'p', { style: 'margin:0 0 .5em' } );
+		var lab = el( 'label' );
+		lab.appendChild( document.createTextNode( opts.slider + ' ' ) );
+		var slider = el( 'input', { type: 'range', min: '1', max: String( opts.max ), value: String( opts.start ), style: 'vertical-align:middle' } );
+		var val = el( 'strong', {}, String( opts.start ) );
+		lab.appendChild( slider ); lab.appendChild( document.createTextNode( ' ' ) ); lab.appendChild( val );
+		ctl.appendChild( lab );
+		var count = el( 'span', { style: 'margin-left:1em;color:#646970' } );
+		ctl.appendChild( count );
+		c.appendChild( ctl );
+		var box = el( 'div', { style: 'height:' + ( opts.height || 520 ) + 'px;border:1px solid #dcdcde;border-radius:3px;background:#fcfcfd' } );
+		c.appendChild( box );
+		if ( panel ) { c.appendChild( panel ); }
+
+		var maxPosts = Math.max.apply( null, nodes.map( function ( n ) { return n.posts; } ).concat( [ 1 ] ) );
+		var maxEdge = Math.max.apply( null, edges.map( function ( e ) { return e.posts; } ).concat( [ 1 ] ) );
+		var inst = cytoscape( {
+			container: box,
+			elements: [],
+			style: [
+				{ selector: 'node', style: { 'background-color': 'data(color)', label: 'data(label)', 'font-size': 11, color: '#1d2327', 'text-valign': 'bottom', 'text-margin-y': 3, width: 'data(size)', height: 'data(size)', 'border-width': 1, 'border-color': '#fff', 'text-background-color': '#fcfcfd', 'text-background-opacity': .8, 'text-background-padding': 1 } },
+				{ selector: 'edge', style: { width: 'data(w)', 'line-color': '#9aa5b1', opacity: .55, 'curve-style': 'haystack', 'haystack-radius': 0 } },
+				{ selector: 'node:selected', style: { 'border-width': 3, 'border-color': '#1d2327' } },
+				{ selector: '.dim', style: { opacity: .12 } },
+				{ selector: 'edge.hl', style: { opacity: .95, 'line-color': '#2271b1' } }
+			],
+			wheelSensitivity: .3, minZoom: .3, maxZoom: 3
+		} );
+		cy.push( inst );
+		function build() {
+			var min = +slider.value;
+			val.textContent = String( min );
+			var els = [], linked = {};
+			var use = edges.filter( function ( e ) { return e.posts >= min; } );
+			use.forEach( function ( e ) { linked[ e.a ] = true; linked[ e.b ] = true; } );
+			var shown = nodes.filter( function ( n ) { return opts.keepAll || linked[ opts.id( n ) ]; } );
+			shown.forEach( function ( n ) { els.push( { data: { id: opts.id( n ), label: n.label, color: colorOf[ n.doc ], size: 14 + 34 * Math.sqrt( n.posts / maxPosts ), n: n } } ); } );
+			use.forEach( function ( e ) { els.push( { data: { id: e.a + '~' + e.b, source: e.a, target: e.b, w: 1 + 7 * ( e.posts / maxEdge ), posts: e.posts } } ); } );
+			inst.elements().remove();
+			inst.add( els );
+			count.textContent = shown.length + ' ' + opts.noun + ', ' + use.length + ' links';
+			inst.layout( { name: 'cose', animate: false, randomize: true, nodeRepulsion: function () { return 9000; }, idealEdgeLength: function ( e ) { return 90 - 40 * ( e.data( 'posts' ) / maxEdge ); }, edgeElasticity: function () { return 60; }, gravity: .5, numIter: 1500, padding: 20 } ).run();
+		}
+		slider.addEventListener( 'input', build );
+		inst.on( 'tap', 'node', function ( e ) {
+			var n = e.target;
+			inst.elements().addClass( 'dim' );
+			n.closedNeighborhood().removeClass( 'dim' );
+			n.connectedEdges().addClass( 'hl' );
+			opts.onNode && opts.onNode( n.data( 'n' ), n.connectedEdges().map( function ( x ) { return x.data( 'posts' ) + ' with ' + x.connectedNodes().filter( function ( o ) { return o.id() !== n.id(); } ).map( function ( o ) { return o.data( 'label' ); } ).join( '' ); } ) );
+		} );
+		inst.on( 'tap', function ( e ) { if ( e.target === inst ) { inst.elements().removeClass( 'dim hl' ); } } );
+		build();
+		return c;
+	}
+
+	function docNetwork( v ) {
+		var panel = el( 'div', { style: 'margin-top:.6em;color:#50575e;min-height:1.4em' }, 'Click a document to see which documents are cited together with it.' );
+		var nodes = v.doc_network.nodes.map( function ( d ) { return { doc: d.doc, label: d.label, posts: d.posts, title: d.title }; } );
+		var top = Math.max.apply( null, v.doc_network.edges.map( function ( e ) { return e.posts; } ).concat( [ 1 ] ) );
+		return network( 'Documents cited together',
+			'Each circle is a document, sized by the posts that cite it. A line joins two documents that the same post cites; a thicker line means more posts. The slider hides the thin lines, so the pairs that really go together stay.',
+			nodes, v.doc_network.edges.map( function ( e ) { return e; } ),
+			{ id: function ( n ) { return n.doc; }, slider: 'Show links shared by at least', max: Math.min( top, 60 ), start: Math.min( Math.max( 3, Math.round( top / 8 ) ), top ), noun: 'documents', height: 460,
+			  onNode: function ( n, lines ) { panel.textContent = n.title + ': ' + n.posts + ' posts. ' + ( lines.length ? 'Cited together with: ' + lines.join( '; ' ) + ' (posts).' : 'No links at this setting.' ); } },
+			panel );
+	}
+
+	function paraNetwork( v, panel ) {
+		var nodes = v.para_network.nodes.map( function ( p ) { return { doc: p.doc, label: p.label, posts: p.posts, key: p.key, list: p.list }; } );
+		var top = Math.max.apply( null, v.para_network.edges.map( function ( e ) { return e.posts; } ).concat( [ 1 ] ) );
+		return network( 'Paragraphs cited together',
+			'The forty most cited paragraphs. A line joins two paragraphs that the same posts cite together; thicker means more posts. Circles are coloured by document, so you can see which paragraphs of different documents travel together. Click a circle for its posts.',
+			nodes, v.para_network.edges,
+			{ id: function ( n ) { return n.key; }, slider: 'Show links shared by at least', max: Math.min( top, 20 ), start: Math.min( 2, top ), noun: 'paragraphs', height: 560,
+			  onNode: function ( n ) { panel.show( n.label + ': cited by ' + n.posts + ' posts', n.list, n.posts > n.list.length ? 'Showing the ' + n.list.length + ' most recent.' : '' ); } },
+			panel );
+	}
+
+	/* ---------------------------------------------------------------- page */
+
+	function render( v ) {
+		charts.forEach( function ( c ) { c.destroy(); } ); charts = [];
+		cy.forEach( function ( c ) { c.destroy(); } ); cy = [];
+		body.textContent = '';
+		if ( ! v.posts ) { body.appendChild( el( 'p', {}, 'No citations in the graph yet. Match some posts first.' ) ); return; }
+		colorOf = {};
+		v.by_doc.forEach( function ( d, i ) { colorOf[ d.doc ] = PALETTE[ i % PALETTE.length ]; } );
+		statusEl.textContent = v.posts + ' posts, ' + v.paragraphs + ' paragraphs';
+		var grid = el( 'div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:0 1.25em;max-width:1400px' } );
+		body.appendChild( grid );
+		grid.appendChild( docsChart( v ) );
+		grid.appendChild( statusChart( v ) );
+		grid.appendChild( yearChart( v ) );
+		grid.appendChild( topChart( v, postsPanel() ) );
+		grid.appendChild( heatStrips( v, postsPanel() ) );
+		grid.appendChild( docNetwork( v ) );
+		grid.appendChild( paraNetwork( v, postsPanel() ) );
+	}
+
+	function load() {
+		statusEl.textContent = 'Loading…';
+		var q = scopeSel.value ? '?scope=' + encodeURIComponent( scopeSel.value ) : '';
+		afFetch( cfg, cfg.rest + q, {} ).then( function ( r ) { return r.json().then( function ( j ) { return { ok: r.ok, body: j }; } ); } ).then( function ( res ) {
+			if ( ! res.ok ) { statusEl.textContent = ''; body.textContent = ''; body.appendChild( el( 'p', { style: 'color:#b32d2e' }, 'Could not load the views: ' + ( res.body.message || 'request failed' ) ) ); return; }
+			render( res.body );
+		} ).catch( function ( e ) { statusEl.textContent = ''; body.textContent = 'Could not load the views (' + e + ').'; } );
+	}
+	scopeSel.addEventListener( 'change', load );
+	load();
+}() );

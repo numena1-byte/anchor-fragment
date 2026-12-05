@@ -51,6 +51,10 @@ A cite that starts the sentence right after a quotation and is its subject ("...
 
 On "Citations to fix", the filters are named "Citation and text disagree" and "Text not found".
 
+## 0.24.0: Citation views
+
+Tools > Citation views draws the citation graph. Charts (Chart.js): posts per document, how sure the matcher is, citations per year, the most cited paragraphs (click for the posts). Heat strips: one per document, each paragraph shaded by the posts that cite it. Networks (Cytoscape.js): documents cited together, and the forty most cited paragraphs cited together. A selector switches between confident matches and the wider set with weaker ones. Both libraries ship in assets/vendor (MIT licences included) and load only on that page. Data: GET /anchorfrag/v1/views.
+
 ## 0.23.3: expired page token
 
 An editor tab or the "Citations to fix" page left open for many hours could show "Cookie check failed": WordPress gives each page a security token that expires, and the box, the quote dialog, the Yes/No answers and the fix page kept sending the old one. They now ask WordPress for a fresh token and repeat the request once. If that fails too, the login itself has expired and the message says so: "Your login has expired. Log in again in another tab, then try again." (`assets/af-fetch.js`, tested by `node tests/afetch.mjs anchor-fragment`.) The Anchor Fragment Test page under Tools has its own requests and is not changed.

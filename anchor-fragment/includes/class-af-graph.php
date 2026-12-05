@@ -568,6 +568,18 @@ class AF_Graph {
 		);
 	}
 
+	/**
+	 * One row per (post, document, paragraph) under the filters, for the views: the post, its title and year, the paragraph.
+	 *
+	 * @return array[] each { post_id, doc, loc, title, yr }
+	 */
+	public static function edge_rows( array $f = array() ) {
+		global $wpdb;
+		$t = self::table();
+		list( $w, $a ) = self::where( $f );
+		return self::run( "SELECT c.post_id AS post_id, c.doc AS doc, c.loc_num AS loc, MAX(p.post_title) AS title, MAX(YEAR(p.post_date)) AS yr FROM {$t} c JOIN {$wpdb->posts} p ON p.ID = c.post_id WHERE {$w} GROUP BY c.post_id, c.doc, c.loc_num", array(), $a );
+	}
+
 	/** The most cited paragraphs under the filters. */
 	public static function top_paragraphs( array $f = array(), $limit = 15 ) {
 		global $wpdb;
