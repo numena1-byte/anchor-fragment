@@ -56,5 +56,31 @@ $nf = AF_Views::neighbours( $rows, 'aa', 99 );
 check( '21 neighbours: a text nobody cites is not found, and nothing breaks', ! $nf['found'] && array() === $nf['most_often'] && 0 === $nf['text']['posts'] );
 check( '22 compute lists every cited text for the picker, most cited first', 5 === count( $v['texts'] ) && 'aa:3' === $v['texts'][0]['key'] && 'aa 3' === $v['texts'][0]['label'], json_encode( array_column( $v['texts'], 'key' ) ) );
 
+// Topics from tags. Alpha (tag 20): ten posts citing aa:1, three of them also bb:2. Beta (21): eight posts citing cc:1. Five untagged posts cite aa:1. Gamma (22): two of the Alpha posts.
+$rows2  = array();
+$terms2 = array();
+for ( $p = 101; $p <= 110; $p++ ) { $rows2[] = r( $p, 'aa', 1, 2020 ); $terms2[ $p ][] = array( 'id' => 20, 'name' => 'Alpha' ); }
+for ( $p = 101; $p <= 103; $p++ ) { $rows2[] = r( $p, 'bb', 2, 2020 ); }
+for ( $p = 101; $p <= 102; $p++ ) { $terms2[ $p ][] = array( 'id' => 22, 'name' => 'Gamma' ); }
+for ( $p = 201; $p <= 208; $p++ ) { $rows2[] = r( $p, 'cc', 1, 2021 ); $terms2[ $p ][] = array( 'id' => 21, 'name' => 'Beta' ); }
+for ( $p = 301; $p <= 305; $p++ ) { $rows2[] = r( $p, 'aa', 1, 2022 ); }
+$tp = AF_Views::topics( $rows2, $terms2 );
+check( '23 topics: the picker offers tags with at least 3 posts, most posts first', array( 'Alpha', 'Beta' ) === array_column( $tp['tags'], 'name' ) && 10 === $tp['tags'][0]['posts'], json_encode( $tp['tags'] ) );
+check( '24 topics: grid columns are the documents, most cited first', array( 'aa', 'cc', 'bb' ) === $tp['matrix']['docs'], json_encode( $tp['matrix']['docs'] ) );
+$gr = array_column( $tp['matrix']['rows'], null, 'name' );
+check( '25 topics: grid cells count the posts under the tag that cite each document; a tag under 8 posts has no row', array( 'aa' => 10, 'bb' => 3 ) === $gr['Alpha']['cells'] && array( 'cc' => 8 ) === $gr['Beta']['cells'] && ! isset( $gr['Gamma'] ), json_encode( $tp['matrix']['rows'] ) );
+$tc = AF_Views::topic( $rows2, $terms2, 20, 'bb' );
+check( '26 topic: tag found with its posts, and the documents they cite', $tc['found'] && 'Alpha' === $tc['tag']['name'] && 10 === $tc['tag']['posts'] && array( array( 'doc' => 'aa', 'posts' => 10 ), array( 'doc' => 'bb', 'posts' => 3 ) ) === $tc['by_doc'], json_encode( $tc['by_doc'] ) );
+check( '27 topic: most cited first, with share of the topic\'s posts', 'aa:1' === $tc['most_cited'][0]['key'] && 10 === $tc['most_cited'][0]['posts'] && 100 === $tc['most_cited'][0]['share'] && 'bb:2' === $tc['most_cited'][1]['key'] && 30 === $tc['most_cited'][1]['share'], json_encode( array_column( $tc['most_cited'], 'share', 'key' ) ) );
+// 23 posts in all. aa:1 is cited by 15 (10 under the tag): 10 x 23 / (10 x 15) = 1.5. bb:2 by 3 (3 under the tag): 3 x 23 / (10 x 3) = 2.3.
+check( '28 topic: lift is how much more often a text turns up under the tag than overall', 1.5 === $tc['most_cited'][0]['lift'] && 2.3 === $tc['most_cited'][1]['lift'], json_encode( array_column( $tc['most_cited'], 'lift', 'key' ) ) );
+check( '29 topic: "most distinctive" ranks by lift', array( 'bb:2', 'aa:1' ) === array_column( $tc['most_distinctive'], 'key' ), json_encode( array_column( $tc['most_distinctive'], 'key' ) ) );
+check( '30 topic: the tag\'s posts that cite the document asked for, newest first', array( 103, 102, 101 ) === array_column( $tc['posts'], 'id' ), json_encode( $tc['posts'] ) );
+$tn = AF_Views::topic( $rows2, $terms2, 99 );
+check( '31 topic: an unknown tag is not found, and nothing breaks', ! $tn['found'] && array() === $tn['most_cited'] );
+$nt = AF_Views::neighbours( $rows2, 'aa', 1, 20, $terms2 );
+check( '32 neighbours: the tags of the posts that cite the text, most common first', array( array( 'id' => 20, 'name' => 'Alpha', 'posts' => 10 ), array( 'id' => 22, 'name' => 'Gamma', 'posts' => 2 ) ) === $nt['tags'], json_encode( $nt['tags'] ) );
+check( '33 compute with no tags gives an empty topics block', array() === AF_Views::compute( $rows, $reg )['topics']['tags'] && array() === AF_Views::compute( $rows, $reg )['topics']['matrix']['rows'] );
+
 echo $fail ? "\n$fail FAILED\n" : "\nall passed\n";
 exit( $fail ? 1 : 0 );

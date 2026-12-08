@@ -170,6 +170,7 @@
 
 	/* ---------------------------------------------------------------- what a text is cited with */
 
+	var selectTopic = null, selectText = null; // Set by the topic and companions cards, so each can send the reader to the other.
 	var lastNear = ''; // The text being looked at, kept when the view is switched between confident and wider edges.
 
 	function neighboursCard( v ) {
@@ -209,6 +210,16 @@
 			head.appendChild( allBtn );
 			if ( data.by_doc.length ) {
 				head.appendChild( el( 'div', { style: 'color:#50575e;margin-top:.3em' }, 'Those posts also cite: ' + data.by_doc.slice( 0, 6 ).map( function ( d ) { return d.doc + ' (' + d.posts + ')'; } ).join( ', ' ) + ( data.by_doc.length > 6 ? ', and ' + ( data.by_doc.length - 6 ) + ' more documents' : '' ) + '.' ) );
+			}
+			if ( data.tags && data.tags.length ) {
+				var tl = el( 'div', { style: 'color:#50575e;margin-top:.3em' }, 'Tagged: ' );
+				data.tags.forEach( function ( g, i ) {
+					var b = el( 'button', { type: 'button', 'class': 'button-link', title: 'See what this tag cites' }, g.name );
+					b.addEventListener( 'click', function () { if ( selectTopic ) { selectTopic( g.id ); } } );
+					tl.appendChild( b );
+					tl.appendChild( document.createTextNode( ' (' + g.posts + ')' + ( i < data.tags.length - 1 ? ', ' : '.' ) ) );
+				} );
+				head.appendChild( tl );
 			}
 			var rows = ( data[ sort.value ] || [] ).slice( 0, 15 );
 			var lift = 'most_distinctive' === sort.value;
@@ -254,8 +265,150 @@
 		}
 		inp.addEventListener( 'change', pick );
 		sort.addEventListener( 'change', draw );
+		selectText = function ( label ) { inp.value = label; pick(); c.scrollIntoView( { behavior: 'smooth', block: 'start' } ); };
 		var start = byLabel[ lastNear.toLowerCase() ] || v.texts[ 0 ];
 		if ( start ) { inp.value = start.label; pick(); }
+		return c;
+	}
+
+	/* ---------------------------------------------------------------- topics (from the posts' tags) */
+
+	var HIDDEN_KEY = 'afViewsHiddenTags';
+	function hiddenTags() { try { return JSON.parse( window.localStorage.getItem( HIDDEN_KEY ) || '[]' ); } catch ( e ) { return []; } }
+	function saveHidden( list ) { try { window.localStorage.setItem( HIDDEN_KEY, JSON.stringify( list ) ); } catch ( e ) { /* a convenience only */ } }
+
+	function topicGrid( v ) {
+		var m = v.topics.matrix;
+		var c = card( 'Topics and the documents they cite', 'One row for each tag your posts carry. Each cell is the posts under that tag that cite the document, shaded by the share of the tag’s posts. Click a cell for the posts, a tag to see which texts it cites. Tags that are really people, series or formats can be hidden with × (kept in this browser).', true );
+		if ( ! m.rows.length ) { c.appendChild( el( 'p', {}, 'No tag has enough posts in the graph yet.' ) ); return c; }
+		var panel = postsPanel();
+		var note = el( 'p', { style: 'margin:0 0 .5em;color:#646970' } );
+		var wrap = el( 'div', { style: 'overflow-x:auto' } );
+		c.appendChild( note ); c.appendChild( wrap ); c.appendChild( panel );
+
+		function build() {
+			var hide = hiddenTags();
+			wrap.textContent = '';
+			var tbl = el( 'table', { style: 'border-collapse:separate;border-spacing:2px;font-size:12px' } );
+			var th = el( 'tr' );
+			th.appendChild( el( 'th', { style: 'text-align:left;vertical-align:bottom;padding:0 .5em .3em 0;font-weight:600' }, 'Tag (posts)' ) );
+			m.docs.forEach( function ( d ) { th.appendChild( el( 'th', { style: 'vertical-align:bottom;height:9.5em;padding:0;font-weight:600' } ) ).appendChild( el( 'div', { style: 'writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;margin:0 auto' }, d ) ); } );
+			tbl.appendChild( th );
+			var shown = 0;
+			m.rows.forEach( function ( r ) {
+				if ( hide.indexOf( r.id ) > -1 ) { return; }
+				shown++;
+				var tr = el( 'tr' );
+				var nm = el( 'td', { style: 'padding:0 .5em 0 0;white-space:nowrap' } );
+				var x = el( 'button', { type: 'button', 'class': 'button-link', title: 'Hide this tag', 'aria-label': 'Hide ' + r.name, style: 'color:#a7aaad;text-decoration:none;margin-right:.3em' }, '×' );
+				x.addEventListener( 'click', function () { var h = hiddenTags(); h.push( r.id ); saveHidden( h ); build(); } );
+				var tg = el( 'button', { type: 'button', 'class': 'button-link', title: 'See which texts this tag cites' }, r.name );
+				tg.addEventListener( 'click', function () { if ( selectTopic ) { selectTopic( r.id ); } } );
+				nm.appendChild( x ); nm.appendChild( tg ); nm.appendChild( el( 'span', { style: 'color:#646970' }, ' (' + r.posts + ')' ) );
+				tr.appendChild( nm );
+				m.docs.forEach( function ( d ) {
+					var n = r.cells[ d ] || 0, p = n / r.posts, l = 96 - Math.round( Math.sqrt( p ) * 62 );
+					var td = el( 'td', { style: 'width:2.1em;height:1.9em;text-align:center;border-radius:2px;background:' + ( n ? 'hsl(212,70%,' + l + '%)' : '#f3f4f5' ) + ';color:' + ( l < 58 ? '#fff' : '#1d2327' ) + ( n ? ';cursor:pointer' : '' ), title: n ? r.name + ' → ' + d + ': ' + n + ' of ' + r.posts + ' posts (' + Math.round( p * 100 ) + '%)' : '' }, n ? String( n ) : '' );
+					if ( n ) {
+						td.addEventListener( 'click', function () {
+							panel.show( r.name + ' and ' + d + ': ' + n + ' posts', [ { title: 'Loading…', url: '#' } ] );
+							var q = new URLSearchParams( { tag: String( r.id ), doc: d } );
+							if ( scopeSel.value ) { q.set( 'scope', scopeSel.value ); }
+							afFetch( cfg, withQuery( cfg.topic, q.toString() ), {} ).then( function ( x ) { return x.json(); } ).then( function ( j ) {
+								panel.show( r.name + ' and ' + d + ': ' + n + ( 1 === n ? ' post' : ' posts' ), j.posts || [], ( j.posts || [] ).length < n ? 'Showing the ' + ( j.posts || [] ).length + ' most recent.' : '' );
+							} ).catch( function () { panel.show( 'Could not load the posts.', [] ); } );
+						} );
+					}
+					tr.appendChild( td );
+				} );
+				tbl.appendChild( tr );
+			} );
+			wrap.appendChild( tbl );
+			note.textContent = '';
+			if ( hide.length ) {
+				note.appendChild( document.createTextNode( hide.length + ' hidden. ' ) );
+				var back = el( 'button', { type: 'button', 'class': 'button-link' }, 'Show all' );
+				back.addEventListener( 'click', function () { saveHidden( [] ); build(); } );
+				note.appendChild( back );
+			}
+		}
+		build();
+		return c;
+	}
+
+	function topicCard( v ) {
+		var c = card( 'What a topic cites', 'Pick a tag to see which texts the posts under it cite. “Most cited” counts posts. “Most distinctive” shows the texts that turn up under this tag more than across all your posts, by how many times more, so the texts that define a topic are not buried by the ones every post cites.', true );
+		var tags = v.topics.tags;
+		var byName = {}, byId = {}, seen = {};
+		tags.forEach( function ( t ) { var k = t.name.toLowerCase(); seen[ k ] = ( seen[ k ] || 0 ) + 1; } );
+		tags.forEach( function ( t ) { t.shown = seen[ t.name.toLowerCase() ] > 1 ? t.name + ' #' + t.id : t.name; byName[ t.shown.toLowerCase() ] = t; byId[ t.id ] = t; } );
+		if ( ! tags.length ) { c.appendChild( el( 'p', {}, 'No tag has enough posts in the graph yet.' ) ); return c; }
+		var ctl = el( 'p', { style: 'margin:0 0 .6em;display:flex;flex-wrap:wrap;gap:.6em 1.2em;align-items:center' } );
+		var list = el( 'datalist', { id: 'af-views-tags' } );
+		tags.forEach( function ( t ) { list.appendChild( el( 'option', { value: t.shown, label: t.posts + ' posts' } ) ); } );
+		var inp = el( 'input', { type: 'text', list: 'af-views-tags', placeholder: 'a tag, e.g. liturgy', style: 'min-width:16em', 'aria-label': 'Tag' } );
+		var lab1 = el( 'label' ); lab1.appendChild( document.createTextNode( 'Tag ' ) ); lab1.appendChild( inp );
+		var sort = el( 'select', { 'aria-label': 'Ranking' } );
+		sort.appendChild( el( 'option', { value: 'most_cited' }, 'Most cited' ) );
+		sort.appendChild( el( 'option', { value: 'most_distinctive' }, 'Most distinctive' ) );
+		var lab2 = el( 'label' ); lab2.appendChild( document.createTextNode( 'Texts: ' ) ); lab2.appendChild( sort );
+		ctl.appendChild( lab1 ); ctl.appendChild( lab2 ); ctl.appendChild( list );
+		c.appendChild( ctl );
+		var head = el( 'div', { style: 'margin:0 0 .5em' } );
+		var holder = el( 'div' );
+		var panel = postsPanel();
+		c.appendChild( head ); c.appendChild( holder ); c.appendChild( panel );
+		var data = null, chart = null;
+		charts.push( { destroy: function () { if ( chart ) { chart.destroy(); chart = null; } } } );
+
+		function draw() {
+			if ( chart ) { chart.destroy(); chart = null; }
+			holder.textContent = ''; panel.style.display = 'none'; head.textContent = '';
+			if ( ! data ) { return; }
+			var t = data.tag;
+			if ( ! data.found ) { head.textContent = ( t.name || 'This tag' ) + ' has no posts in this view.'; return; }
+			head.appendChild( el( 'strong', {}, t.name ) );
+			head.appendChild( document.createTextNode( ': ' + t.posts + ( 1 === t.posts ? ' post' : ' posts' ) + ' in the graph, citing ' + data.by_doc.length + ( 1 === data.by_doc.length ? ' document' : ' documents' ) + ( data.by_doc.length ? ', mostly ' + data.by_doc.slice( 0, 4 ).map( function ( d ) { return d.doc + ' (' + d.posts + ')'; } ).join( ', ' ) : '' ) + '.' ) );
+			var lift = 'most_distinctive' === sort.value;
+			var rows = ( data[ sort.value ] || [] ).slice( 0, 15 );
+			if ( ! rows.length ) { holder.appendChild( el( 'p', { style: 'color:#646970' }, lift ? 'No text turns up under this tag more than across all posts, in at least two posts, yet.' : 'No texts.' ) ); return; }
+			var box = el( 'div', { style: 'position:relative;height:' + ( 50 + rows.length * 26 ) + 'px' } );
+			var cv = el( 'canvas' );
+			box.appendChild( cv ); holder.appendChild( box );
+			chart = new Chart( cv, {
+				type: 'bar',
+				data: { labels: rows.map( function ( n ) { return n.label; } ), datasets: [ { data: rows.map( function ( n ) { return lift ? n.lift : n.posts; } ), backgroundColor: rows.map( function ( n ) { return fill( n.doc ); } ), borderRadius: 2 } ] },
+				options: Object.assign( barDefaults( true ), {
+					scales: { x: { grid: { color: '#eef0f2' }, ticks: { precision: lift ? 1 : 0 }, title: { display: true, text: lift ? 'times more often under this tag than across all posts' : 'posts under this tag that cite it' } }, y: { grid: { display: false } } },
+					plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: {
+						title: function ( it ) { return rows[ it[ 0 ].dataIndex ].label; },
+						label: function ( it ) { var n = rows[ it.dataIndex ]; return [ n.posts + ' of the ' + t.posts + ' posts (' + n.share + '%) cite it', n.all + ' posts cite it in all', n.lift + ' times more often here than overall' ]; }
+					} } },
+					onClick: function ( e, els ) {
+						if ( ! els.length ) { return; }
+						var n = rows[ els[ 0 ].index ];
+						panel.show( t.name + ' and ' + n.label + ': ' + n.posts + ( 1 === n.posts ? ' post' : ' posts' ), n.list, n.posts > n.list.length ? 'Showing the ' + n.list.length + ' most recent.' : '',
+							{ label: 'See what ' + n.label + ' is cited with', fn: function () { if ( selectText ) { selectText( n.label ); } } } );
+					},
+					onHover: function ( e, els ) { e.native.target.style.cursor = els.length ? 'pointer' : 'default'; }
+				} )
+			} );
+		}
+
+		function pick() {
+			var t = byName[ inp.value.trim().toLowerCase() ];
+			if ( ! t ) { return; }
+			var q = new URLSearchParams( { tag: String( t.id ) } );
+			if ( scopeSel.value ) { q.set( 'scope', scopeSel.value ); }
+			head.textContent = 'Loading…';
+			afFetch( cfg, withQuery( cfg.topic, q.toString() ), {} ).then( function ( r ) { return r.json(); } ).then( function ( j ) { data = j; draw(); } )
+				.catch( function () { head.textContent = 'Could not load ' + t.name + '.'; } );
+		}
+		inp.addEventListener( 'change', pick );
+		sort.addEventListener( 'change', draw );
+		selectTopic = function ( id ) { var t = byId[ id ]; if ( ! t ) { return; } inp.value = t.shown; pick(); c.scrollIntoView( { behavior: 'smooth', block: 'start' } ); };
+		var first = tags.filter( function ( t ) { return t.posts >= 8; } )[ 0 ] || tags[ 0 ];
+		inp.value = first.shown; pick();
 		return c;
 	}
 
@@ -421,6 +574,8 @@
 		grid.appendChild( yearChart( v ) );
 		grid.appendChild( topChart( v, postsPanel() ) );
 		grid.appendChild( neighboursCard( v ) );
+		grid.appendChild( topicGrid( v ) );
+		grid.appendChild( topicCard( v ) );
 		grid.appendChild( heatStrips( v, postsPanel() ) );
 		grid.appendChild( docNetwork( v ) );
 		grid.appendChild( paraNetwork( v, postsPanel() ) );

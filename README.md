@@ -51,6 +51,16 @@ A cite that starts the sentence right after a quotation and is its subject ("...
 
 On "Citations to fix", the filters are named "Citation and text disagree" and "Text not found".
 
+## 0.26.0: topics from tags
+
+Citation views uses the posts' own tags as topic signals (no topic data to maintain; the af_views_taxonomies filter can add categories). Three additions:
+
+- **Topics and the documents they cite:** a grid with a row per tag (40 busiest, at least 8 posts in the graph) and a column per document; each cell is the posts under the tag that cite the document, shaded by share of the tag's posts; click a cell for the posts. Tags that are really people, series or formats can be hidden with the cross (remembered in the browser only).
+- **What a topic cites:** pick a tag and see the texts its posts cite, most cited, or most distinctive (lift: how many times more often a text turns up under the tag than across all posts).
+- **Companions card:** shows the tags of the posts that cite the chosen text; each tag opens the topic card, and the topic card's bars open the companions card.
+
+Data: GET /anchorfrag/v1/views (adds "topics") and GET /anchorfrag/v1/views/topic?tag=&doc=.
+
 ## 0.25.2: bars show lift when ranked by distinctiveness
 
 In "What a text is cited with", the bars show posts in common for "most often" and lift (times more often together than chance) for "most distinctive".

@@ -18,6 +18,10 @@ class AF_Views {
 	const TOP_PARAGRAPHS = 40; // Paragraphs in the paragraph network.
 	const TOP_LIST       = 20; // Paragraphs in the bar chart.
 	const POSTS_PER_PARA = 12; // Citing posts listed for each of them.
+	const TOPIC_ROWS     = 40; // Tags in the topics grid.
+	const TOPIC_DOCS     = 14; // Documents (columns) in the topics grid.
+	const MIN_TAG_POSTS  = 8;  // A tag needs this many posts in the graph to get a row in the grid.
+	const MIN_PICK       = 3;  // ... and this many to be offered in the topic picker.
 
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'add_page' ) );
@@ -28,9 +32,10 @@ class AF_Views {
 	/**
 	 * @param array[] $rows     { post_id, doc, loc, title, yr } from AF_Graph::edge_rows().
 	 * @param array   $registry id => entry (title, short, expected_count).
+	 * @param array   $terms    post id => [ { id, name } ]: the tags of each post (see terms_for()). Optional.
 	 * @return array
 	 */
-	public static function compute( array $rows, array $registry ) {
+	public static function compute( array $rows, array $registry, array $terms = array() ) {
 		$posts_by_para = array(); // "doc:loc" => post id => title
 		$posts_by_doc  = array(); // doc => post id => true
 		$paras_by_doc  = array(); // doc => loc => post count
@@ -201,6 +206,7 @@ class AF_Views {
 		return array(
 			'posts'       => count( $post_paras ),
 			'texts'       => $texts,
+			'topics'      => self::topics( $rows, $terms ),
 			'paragraphs'  => count( $posts_by_para ),
 			'by_doc'      => $docs,
 			'by_year'     => $by_year,
@@ -227,7 +233,7 @@ class AF_Views {
 	 * @param int     $limit Companions listed in each ranking.
 	 * @return array { found, text, posts[], by_doc[], most_often[], most_distinctive[] }
 	 */
-	public static function neighbours( array $rows, $doc, $loc, $limit = self::NEIGHBOURS ) {
+	public static function neighbours( array $rows, $doc, $loc, $limit = self::NEIGHBOURS, array $terms = array() ) {
 		$target     = (string) $doc . ':' . (int) $loc;
 		$post_texts = array(); // post id => key => true
 		$by_text    = array(); // key => post id => true
@@ -252,7 +258,7 @@ class AF_Views {
 			return $out;
 		};
 		if ( empty( $by_text[ $target ] ) ) {
-			return array( 'found' => false, 'text' => array( 'key' => $target, 'doc' => (string) $doc, 'loc' => (int) $loc, 'label' => $label( $target ), 'posts' => 0 ), 'posts' => array(), 'by_doc' => array(), 'most_often' => array(), 'most_distinctive' => array() );
+			return array( 'found' => false, 'text' => array( 'key' => $target, 'doc' => (string) $doc, 'loc' => (int) $loc, 'label' => $label( $target ), 'posts' => 0 ), 'posts' => array(), 'by_doc' => array(), 'tags' => array(), 'most_often' => array(), 'most_distinctive' => array() );
 		}
 		$mine  = $by_text[ $target ];
 		$total = count( $post_texts );
@@ -309,9 +315,216 @@ class AF_Views {
 			'text'             => array( 'key' => $target, 'doc' => (string) $doc, 'loc' => (int) $loc, 'label' => $label( $target ), 'posts' => count( $mine ) ),
 			'posts'            => $list( $mine ),
 			'by_doc'           => $bd,
+			'tags'             => self::tags_of( array_keys( $mine ), $terms ),
 			'most_often'       => array_slice( $often, 0, $limit ),
 			'most_distinctive' => array_slice( $dist, 0, $limit ),
 		);
+	}
+
+	/** The tags most common among some posts: [ { name, posts } ]. */
+	private static function tags_of( array $post_ids, array $terms, $limit = 8 ) {
+		$n    = array();
+		$name = array();
+		foreach ( $post_ids as $pid ) {
+			foreach ( $terms[ $pid ] ?? array() as $t ) {
+				$n[ (int) $t['id'] ]    = ( $n[ (int) $t['id'] ] ?? 0 ) + 1;
+				$name[ (int) $t['id'] ] = (string) $t['name'];
+			}
+		}
+		arsort( $n );
+		$out = array();
+		foreach ( $n as $id => $c ) {
+			$out[] = array( 'id' => $id, 'name' => $name[ $id ], 'posts' => $c );
+		}
+		usort( $out, function ( $a, $b ) {
+			return $b['posts'] <=> $a['posts'] ?: strcmp( $a['name'], $b['name'] );
+		} );
+		return array_slice( $out, 0, $limit );
+	}
+
+	/**
+	 * Topics from the posts' tags: which documents the posts under each tag cite.
+	 *
+	 * @param array[] $rows  { post_id, doc, loc, title, yr }.
+	 * @param array   $terms post id => [ { id, name } ].
+	 * @return array { tags: [ { id, name, posts } ] for the picker, matrix: { docs: string[], rows: [ { id, name, posts, cells: doc => posts } ] } }
+	 */
+	public static function topics( array $rows, array $terms ) {
+		$post_docs = array(); // post id => doc => true
+		foreach ( $rows as $r ) {
+			$post_docs[ (int) $r['post_id'] ][ (string) $r['doc'] ] = true;
+		}
+		$tags = array(); // id => { name, posts: post id => true }
+		foreach ( $post_docs as $pid => $_ ) {
+			foreach ( $terms[ $pid ] ?? array() as $t ) {
+				$id                       = (int) $t['id'];
+				$tags[ $id ]['name']      = (string) $t['name'];
+				$tags[ $id ]['posts'][ $pid ] = true;
+			}
+		}
+		$doc_posts = array();
+		foreach ( $post_docs as $ds ) {
+			foreach ( $ds as $d => $__ ) {
+				$doc_posts[ $d ] = ( $doc_posts[ $d ] ?? 0 ) + 1;
+			}
+		}
+		uksort( $doc_posts, function ( $a, $b ) use ( $doc_posts ) {
+			return $doc_posts[ $b ] <=> $doc_posts[ $a ] ?: strcmp( $a, $b );
+		} );
+		$docs = array_slice( array_keys( $doc_posts ), 0, self::TOPIC_DOCS );
+		$list = array();
+		foreach ( $tags as $id => $t ) {
+			$list[] = array( 'id' => $id, 'name' => $t['name'], 'posts' => count( $t['posts'] ) );
+		}
+		usort( $list, function ( $a, $b ) {
+			return $b['posts'] <=> $a['posts'] ?: strcmp( $a['name'], $b['name'] );
+		} );
+		$pick = array_values( array_filter( $list, function ( $t ) {
+			return $t['posts'] >= self::MIN_PICK;
+		} ) );
+		$grid = array();
+		foreach ( array_slice( array_filter( $list, function ( $t ) {
+			return $t['posts'] >= self::MIN_TAG_POSTS;
+		} ), 0, self::TOPIC_ROWS ) as $t ) {
+			$cells = array();
+			foreach ( $docs as $d ) {
+				$n = 0;
+				foreach ( $tags[ $t['id'] ]['posts'] as $pid => $__ ) {
+					if ( isset( $post_docs[ $pid ][ $d ] ) ) {
+						$n++;
+					}
+				}
+				if ( $n ) {
+					$cells[ $d ] = $n;
+				}
+			}
+			$grid[] = array( 'id' => $t['id'], 'name' => $t['name'], 'posts' => $t['posts'], 'cells' => $cells );
+		}
+		return array( 'tags' => $pick, 'matrix' => array( 'docs' => $docs, 'rows' => $grid ) );
+	}
+
+	/**
+	 * The texts that the posts under one tag cite, and the ones that set the topic apart.
+	 *
+	 * "lift" is how many times more often a text turns up under this tag than across all posts: (posts under the tag citing it / posts
+	 * under the tag) / (all posts citing it / all posts). Above 1, the text belongs to the topic more than to the archive at large.
+	 *
+	 * @param string $doc Optional registry id: also list the tag's posts that cite that document.
+	 * @return array { found, tag, by_doc[], most_cited[], most_distinctive[], posts[] }
+	 */
+	public static function topic( array $rows, array $terms, $tag_id, $doc = '', $limit = self::NEIGHBOURS ) {
+		$tag_id     = (int) $tag_id;
+		$post_texts = array(); // post id => key => true
+		$by_text    = array(); // key => post id => true
+		$info       = array();
+		foreach ( $rows as $r ) {
+			$pid                        = (int) $r['post_id'];
+			$key                        = (string) $r['doc'] . ':' . (int) $r['loc'];
+			$post_texts[ $pid ][ $key ] = true;
+			$by_text[ $key ][ $pid ]    = true;
+			$info[ $pid ]               = array( 'id' => $pid, 'title' => (string) $r['title'], 'yr' => (int) ( $r['yr'] ?? 0 ) );
+		}
+		$name = '';
+		$mine = array(); // post id => true
+		foreach ( $post_texts as $pid => $_ ) {
+			foreach ( $terms[ $pid ] ?? array() as $t ) {
+				if ( (int) $t['id'] === $tag_id ) {
+					$mine[ $pid ] = true;
+					$name         = (string) $t['name'];
+				}
+			}
+		}
+		$empty = array( 'found' => false, 'tag' => array( 'id' => $tag_id, 'name' => $name, 'posts' => 0 ), 'by_doc' => array(), 'most_cited' => array(), 'most_distinctive' => array(), 'posts' => array() );
+		if ( ! $mine ) {
+			return $empty;
+		}
+		$list = function ( array $ids, $cap ) use ( $info ) {
+			krsort( $ids );
+			$out = array();
+			foreach ( array_slice( array_keys( $ids ), 0, $cap ) as $pid ) {
+				$out[] = $info[ $pid ];
+			}
+			return $out;
+		};
+		$T      = count( $mine );
+		$N      = count( $post_texts );
+		$counts = array(); // key => post id => true (posts under the tag)
+		$docs   = array();
+		foreach ( $mine as $pid => $_ ) {
+			foreach ( $post_texts[ $pid ] as $key => $__ ) {
+				$counts[ $key ][ $pid ]                  = true;
+				$docs[ explode( ':', $key )[0] ][ $pid ] = true;
+			}
+		}
+		$all = array();
+		foreach ( $counts as $key => $ids ) {
+			list( $d, $l ) = explode( ':', $key );
+			$n             = count( $ids );
+			$a             = count( $by_text[ $key ] );
+			$all[]         = array(
+				'key'    => $key,
+				'doc'    => $d,
+				'loc'    => (int) $l,
+				'label'  => $d . ' ' . (int) $l,
+				'posts'  => $n,
+				'all'    => $a,
+				'share'  => (int) round( 100 * $n / $T ),
+				'lift'   => round( ( $n * $N ) / ( $T * $a ), 1 ),
+				'list'   => $list( $ids, self::POSTS_PER_PARA ),
+			);
+		}
+		$cited = $all;
+		usort( $cited, function ( $a, $b ) {
+			return $b['posts'] <=> $a['posts'] ?: $b['lift'] <=> $a['lift'] ?: strcmp( $a['doc'], $b['doc'] ) ?: $a['loc'] <=> $b['loc'];
+		} );
+		$dist = array_values( array_filter( $all, function ( $x ) {
+			return $x['posts'] >= 2 && $x['lift'] > 1;
+		} ) );
+		usort( $dist, function ( $a, $b ) {
+			return $b['lift'] <=> $a['lift'] ?: $b['posts'] <=> $a['posts'] ?: strcmp( $a['doc'], $b['doc'] ) ?: $a['loc'] <=> $b['loc'];
+		} );
+		$bd = array();
+		foreach ( $docs as $d => $ids ) {
+			$bd[] = array( 'doc' => $d, 'posts' => count( $ids ) );
+		}
+		usort( $bd, function ( $a, $b ) {
+			return $b['posts'] <=> $a['posts'] ?: strcmp( $a['doc'], $b['doc'] );
+		} );
+		$posts = array();
+		if ( '' !== (string) $doc && isset( $docs[ $doc ] ) ) {
+			$posts = $list( $docs[ $doc ], self::POSTS_PER_PAIR );
+		}
+		return array(
+			'found'            => true,
+			'tag'              => array( 'id' => $tag_id, 'name' => $name, 'posts' => $T ),
+			'by_doc'           => $bd,
+			'most_cited'       => array_slice( $cited, 0, $limit ),
+			'most_distinctive' => array_slice( $dist, 0, $limit ),
+			'posts'            => $posts,
+		);
+	}
+
+	/** The tags of the posts in these edges: post id => [ { id, name } ]. Which taxonomies count can be changed with the af_views_taxonomies filter. */
+	public static function terms_for( array $rows ) {
+		global $wpdb;
+		$ids = array();
+		foreach ( $rows as $r ) {
+			$ids[ (int) $r['post_id'] ] = true;
+		}
+		$out = array();
+		$tax = (array) apply_filters( 'af_views_taxonomies', array( 'post_tag' ) );
+		if ( ! $ids || ! $tax ) {
+			return $out;
+		}
+		$in_tax = "'" . implode( "','", array_map( 'esc_sql', $tax ) ) . "'";
+		foreach ( array_chunk( array_keys( $ids ), 500 ) as $chunk ) {
+			$in   = implode( ',', array_map( 'intval', $chunk ) );
+			$recs = $wpdb->get_results( "SELECT tr.object_id AS post_id, t.term_id AS id, t.name AS name FROM {$wpdb->term_relationships} tr JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id JOIN {$wpdb->terms} t ON t.term_id = tt.term_id WHERE tt.taxonomy IN ({$in_tax}) AND tr.object_id IN ({$in})", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- ids are integers, taxonomies escaped.
+			foreach ( (array) $recs as $x ) {
+				$out[ (int) $x['post_id'] ][] = array( 'id' => (int) $x['id'], 'name' => html_entity_decode( (string) $x['name'], ENT_QUOTES, 'UTF-8' ) );
+			}
+		}
+		return $out;
 	}
 
 	/* ------------------------------------------------------------------ the page */
@@ -330,6 +543,17 @@ class AF_Views {
 		);
 		register_rest_route(
 			'anchorfrag/v1',
+			'/views/topic',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( __CLASS__, 'handle_topic' ),
+				'permission_callback' => function () {
+					return current_user_can( 'edit_posts' );
+				},
+			)
+		);
+		register_rest_route(
+			'anchorfrag/v1',
 			'/views/neighbours',
 			array(
 				'methods'             => 'GET',
@@ -341,11 +565,35 @@ class AF_Views {
 		);
 	}
 
+	public static function handle_topic( WP_REST_Request $req ) {
+		AF_Graph::maybe_install();
+		$scope = in_array( (string) $req['scope'], array( 'weaker', 'all' ), true ) ? (string) $req['scope'] : '';
+		$rows  = AF_Graph::edge_rows( array( 'status' => AF_Graph::status_set( $scope ) ) );
+		$out   = self::topic( $rows, self::terms_for( $rows ), (int) $req['tag'], sanitize_key( (string) $req['doc'] ) );
+		$urls  = array();
+		$add   = function ( array &$posts ) use ( &$urls ) {
+			foreach ( $posts as &$post ) {
+				if ( ! isset( $urls[ $post['id'] ] ) ) {
+					$urls[ $post['id'] ] = get_permalink( (int) $post['id'] );
+				}
+				$post['url'] = $urls[ $post['id'] ];
+			}
+		};
+		$add( $out['posts'] );
+		foreach ( array( 'most_cited', 'most_distinctive' ) as $k ) {
+			foreach ( $out[ $k ] as &$n ) {
+				$add( $n['list'] );
+			}
+			unset( $n );
+		}
+		return rest_ensure_response( $out );
+	}
+
 	public static function handle_neighbours( WP_REST_Request $req ) {
 		AF_Graph::maybe_install();
 		$scope = in_array( (string) $req['scope'], array( 'weaker', 'all' ), true ) ? (string) $req['scope'] : '';
 		$rows  = AF_Graph::edge_rows( array( 'status' => AF_Graph::status_set( $scope ) ) );
-		$out   = self::neighbours( $rows, sanitize_key( (string) $req['doc'] ), (int) $req['loc'] );
+		$out   = self::neighbours( $rows, sanitize_key( (string) $req['doc'] ), (int) $req['loc'], self::NEIGHBOURS, self::terms_for( $rows ) );
 		$urls  = array();
 		$add   = function ( array &$posts ) use ( &$urls ) {
 			foreach ( $posts as &$post ) {
@@ -369,7 +617,8 @@ class AF_Views {
 		AF_Graph::maybe_install();
 		$scope = in_array( (string) $req['scope'], array( 'weaker', 'all' ), true ) ? (string) $req['scope'] : '';
 		$f     = array( 'status' => AF_Graph::status_set( $scope ) );
-		$out   = self::compute( AF_Graph::edge_rows( $f ), AF_Service::registry() );
+		$rows  = AF_Graph::edge_rows( $f );
+		$out   = self::compute( $rows, AF_Service::registry(), self::terms_for( $rows ) );
 		$sum   = AF_Graph::summary( $f );
 		$out['status_mix'] = $sum['by_status'];
 		$out['scope']      = $scope;
@@ -408,6 +657,7 @@ class AF_Views {
 				array(
 					'rest'  => rest_url( 'anchorfrag/v1/views' ),
 					'near'  => rest_url( 'anchorfrag/v1/views/neighbours' ),
+					'topic' => rest_url( 'anchorfrag/v1/views/topic' ),
 					'graph' => rest_url( 'anchorfrag/v1/graph' ),
 					'nonce' => wp_create_nonce( 'wp_rest' ),
 				)
