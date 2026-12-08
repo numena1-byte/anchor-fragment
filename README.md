@@ -51,6 +51,10 @@ A cite that starts the sentence right after a quotation and is its subject ("...
 
 On "Citations to fix", the filters are named "Citation and text disagree" and "Text not found".
 
+## 0.25.2: bars show lift when ranked by distinctiveness
+
+In "What a text is cited with", the bars show posts in common for "most often" and lift (times more often together than chance) for "most distinctive".
+
 ## 0.25.1: fix
 
 The companions route and its address were missing in 0.25.0 (the card could not load); added. Citation views now also builds REST addresses correctly on sites with plain permalinks.

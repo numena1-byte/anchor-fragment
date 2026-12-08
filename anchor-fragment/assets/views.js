@@ -211,6 +211,7 @@
 				head.appendChild( el( 'div', { style: 'color:#50575e;margin-top:.3em' }, 'Those posts also cite: ' + data.by_doc.slice( 0, 6 ).map( function ( d ) { return d.doc + ' (' + d.posts + ')'; } ).join( ', ' ) + ( data.by_doc.length > 6 ? ', and ' + ( data.by_doc.length - 6 ) + ' more documents' : '' ) + '.' ) );
 			}
 			var rows = ( data[ sort.value ] || [] ).slice( 0, 15 );
+			var lift = 'most_distinctive' === sort.value;
 			if ( ! rows.length ) {
 				holder.appendChild( el( 'p', { style: 'color:#646970' }, 'most_distinctive' === sort.value ? 'No text is cited alongside this one in more than one post yet.' : 'No other text is cited in these posts.' ) );
 				return;
@@ -220,8 +221,9 @@
 			box.appendChild( cv ); holder.appendChild( box );
 			chart = new Chart( cv, {
 				type: 'bar',
-				data: { labels: rows.map( function ( n ) { return n.label; } ), datasets: [ { data: rows.map( function ( n ) { return n.shared; } ), backgroundColor: rows.map( function ( n ) { return fill( n.doc ); } ), borderRadius: 2 } ] },
+				data: { labels: rows.map( function ( n ) { return n.label; } ), datasets: [ { data: rows.map( function ( n ) { return lift ? n.lift : n.shared; } ), backgroundColor: rows.map( function ( n ) { return fill( n.doc ); } ), borderRadius: 2 } ] },
 				options: Object.assign( barDefaults( true ), {
+					scales: { x: { grid: { color: '#eef0f2' }, ticks: { precision: lift ? 1 : 0 }, title: { display: true, text: lift ? 'times more often together than chance' : 'posts that cite both' } }, y: { grid: { display: false } } },
 					plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: {
 						title: function ( it ) { return rows[ it[ 0 ].dataIndex ].label; },
 						label: function ( it ) {
