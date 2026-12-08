@@ -64,7 +64,7 @@
 
 	function postsPanel() {
 		var d = el( 'div', { style: 'margin-top:.75em;padding:.6em .9em;background:#f6f7f7;border-left:3px solid #2271b1;display:none' } );
-		d.show = function ( heading, posts, more ) {
+		d.show = function ( heading, posts, more, action ) {
 			d.textContent = '';
 			d.style.display = 'block';
 			d.appendChild( el( 'strong', {}, heading ) );
@@ -77,6 +77,11 @@
 			} );
 			d.appendChild( ul );
 			if ( more ) { d.appendChild( el( 'p', { style: 'margin:.4em 0 0;color:#646970' }, more ) ); }
+			if ( action ) {
+				var b = el( 'button', { type: 'button', 'class': 'button button-small', style: 'margin-top:.6em' }, action.label );
+				b.addEventListener( 'click', action.fn );
+				d.appendChild( b );
+			}
 		};
 		return d;
 	}
@@ -157,6 +162,95 @@
 		} );
 		charts.push( chart );
 		c.appendChild( panel );
+		return c;
+	}
+
+	/* ---------------------------------------------------------------- what a text is cited with */
+
+	var lastNear = ''; // The text being looked at, kept when the view is switched between confident and wider edges.
+
+	function neighboursCard( v ) {
+		var c = card( 'What a text is cited with', 'Pick a text to see which other texts the same posts cite. “Most often” ranks by posts in common. “Most distinctive” ranks by how much more often two texts turn up together than their own popularity would explain, so a text that sits beside everything does not crowd out the real companions.', true );
+		var byLabel = {};
+		v.texts.forEach( function ( t ) { byLabel[ t.label.toLowerCase() ] = t; } );
+		var ctl = el( 'p', { style: 'margin:0 0 .6em;display:flex;flex-wrap:wrap;gap:.6em 1.2em;align-items:center' } );
+		var list = el( 'datalist', { id: 'af-views-texts' } );
+		v.texts.forEach( function ( t ) { list.appendChild( el( 'option', { value: t.label, label: t.posts + ( 1 === t.posts ? ' post' : ' posts' ) } ) ); } );
+		var inp = el( 'input', { type: 'text', list: 'af-views-texts', placeholder: 'e.g. amoris-laetitia 303', style: 'min-width:16em', 'aria-label': 'Text' } );
+		var lab1 = el( 'label' ); lab1.appendChild( document.createTextNode( 'Text ' ) ); lab1.appendChild( inp );
+		var sort = el( 'select', { 'aria-label': 'Ranking' } );
+		sort.appendChild( el( 'option', { value: 'most_often' }, 'Most often' ) );
+		sort.appendChild( el( 'option', { value: 'most_distinctive' }, 'Most distinctive' ) );
+		var lab2 = el( 'label' ); lab2.appendChild( document.createTextNode( 'Companions: ' ) ); lab2.appendChild( sort );
+		ctl.appendChild( lab1 ); ctl.appendChild( lab2 ); ctl.appendChild( list );
+		c.appendChild( ctl );
+		var head = el( 'div', { style: 'margin:0 0 .5em' } );
+		var holder = el( 'div' );
+		var panel = postsPanel();
+		c.appendChild( head ); c.appendChild( holder ); c.appendChild( panel );
+		var data = null, chart = null;
+		charts.push( { destroy: function () { if ( chart ) { chart.destroy(); chart = null; } } } );
+
+		function draw() {
+			if ( chart ) { chart.destroy(); chart = null; }
+			holder.textContent = '';
+			panel.style.display = 'none';
+			if ( ! data ) { return; }
+			var t = data.text;
+			head.textContent = '';
+			if ( ! data.found ) { head.appendChild( el( 'strong', {}, t.label ) ); head.appendChild( document.createTextNode( ' is not cited by any post in this view.' ) ); return; }
+			head.appendChild( el( 'strong', {}, t.label ) );
+			head.appendChild( document.createTextNode( ' is cited by ' + t.posts + ( 1 === t.posts ? ' post. ' : ' posts. ' ) ) );
+			var allBtn = el( 'button', { type: 'button', 'class': 'button-link' }, 'Show them' );
+			allBtn.addEventListener( 'click', function () { panel.show( t.label + ': cited by ' + t.posts + ' posts', data.posts, t.posts > data.posts.length ? 'Showing the ' + data.posts.length + ' most recent.' : '' ); } );
+			head.appendChild( allBtn );
+			if ( data.by_doc.length ) {
+				head.appendChild( el( 'div', { style: 'color:#50575e;margin-top:.3em' }, 'Those posts also cite: ' + data.by_doc.slice( 0, 6 ).map( function ( d ) { return d.doc + ' (' + d.posts + ')'; } ).join( ', ' ) + ( data.by_doc.length > 6 ? ', and ' + ( data.by_doc.length - 6 ) + ' more documents' : '' ) + '.' ) );
+			}
+			var rows = ( data[ sort.value ] || [] ).slice( 0, 15 );
+			if ( ! rows.length ) {
+				holder.appendChild( el( 'p', { style: 'color:#646970' }, 'most_distinctive' === sort.value ? 'No text is cited alongside this one in more than one post yet.' : 'No other text is cited in these posts.' ) );
+				return;
+			}
+			var box = el( 'div', { style: 'position:relative;height:' + ( 50 + rows.length * 26 ) + 'px' } );
+			var cv = el( 'canvas' );
+			box.appendChild( cv ); holder.appendChild( box );
+			chart = new Chart( cv, {
+				type: 'bar',
+				data: { labels: rows.map( function ( n ) { return n.label; } ), datasets: [ { data: rows.map( function ( n ) { return n.shared; } ), backgroundColor: rows.map( function ( n ) { return fill( n.doc ); } ), borderRadius: 2 } ] },
+				options: Object.assign( barDefaults( true ), {
+					plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: {
+						title: function ( it ) { return rows[ it[ 0 ].dataIndex ].label; },
+						label: function ( it ) {
+							var n = rows[ it.dataIndex ];
+							return [ n.shared + ' of the ' + t.posts + ' posts cite both', n.posts + ' posts cite ' + n.label + ' in all', n.lift + ' times more often together than chance' ];
+						}
+					} } },
+					onClick: function ( e, els ) {
+						if ( ! els.length ) { return; }
+						var n = rows[ els[ 0 ].index ];
+						panel.show( t.label + ' and ' + n.label + ': ' + n.shared + ( 1 === n.shared ? ' post cites' : ' posts cite' ) + ' both', n.list, n.shared > n.list.length ? 'Showing the ' + n.list.length + ' most recent.' : '',
+							{ label: 'Look at ' + n.label + ' instead', fn: function () { inp.value = n.label; pick(); } } );
+					},
+					onHover: function ( e, els ) { e.native.target.style.cursor = els.length ? 'pointer' : 'default'; }
+				} )
+			} );
+		}
+
+		function pick() {
+			var t = byLabel[ inp.value.trim().toLowerCase() ];
+			if ( ! t ) { return; }
+			lastNear = t.label;
+			var q = new URLSearchParams( { doc: t.doc, loc: String( t.loc ) } );
+			if ( scopeSel.value ) { q.set( 'scope', scopeSel.value ); }
+			head.textContent = 'Loading…';
+			afFetch( cfg, cfg.near + '?' + q.toString(), {} ).then( function ( r ) { return r.json(); } ).then( function ( j ) { data = j; draw(); } )
+				.catch( function () { head.textContent = 'Could not load the companions of ' + t.label + '.'; } );
+		}
+		inp.addEventListener( 'change', pick );
+		sort.addEventListener( 'change', draw );
+		var start = byLabel[ lastNear.toLowerCase() ] || v.texts[ 0 ];
+		if ( start ) { inp.value = start.label; pick(); }
 		return c;
 	}
 
@@ -321,6 +415,7 @@
 		grid.appendChild( statusChart( v ) );
 		grid.appendChild( yearChart( v ) );
 		grid.appendChild( topChart( v, postsPanel() ) );
+		grid.appendChild( neighboursCard( v ) );
 		grid.appendChild( heatStrips( v, postsPanel() ) );
 		grid.appendChild( docNetwork( v ) );
 		grid.appendChild( paraNetwork( v, postsPanel() ) );

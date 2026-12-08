@@ -191,8 +191,16 @@ class AF_Views {
 			return $y['posts'] <=> $x['posts'] ?: strcmp( $x['a'] . $x['b'], $y['a'] . $y['b'] );
 		} );
 
+		// Every cited text, for the picker in "what a text is cited with".
+		$texts = array();
+		foreach ( $ranked_keys as $key ) {
+			list( $doc, $loc ) = explode( ':', $key );
+			$texts[]           = array( 'key' => $key, 'doc' => $doc, 'loc' => (int) $loc, 'label' => $label( $doc ) . ' ' . (int) $loc, 'posts' => $ranked[ $key ] );
+		}
+
 		return array(
 			'posts'       => count( $post_paras ),
+			'texts'       => $texts,
 			'paragraphs'  => count( $posts_by_para ),
 			'by_doc'      => $docs,
 			'by_year'     => $by_year,
@@ -200,6 +208,109 @@ class AF_Views {
 			'top'         => $top,
 			'doc_network' => array( 'nodes' => $docs, 'edges' => $doc_edges ),
 			'para_network' => array( 'nodes' => array_values( $nodes ), 'edges' => $para_edges ),
+		);
+	}
+
+	const NEIGHBOURS     = 20; // Companions listed for one text.
+	const POSTS_PER_PAIR = 30; // Posts listed for a text and one companion.
+
+	/**
+	 * What one text is cited with: the other texts that the posts citing it also cite.
+	 *
+	 * "shared" is the number of posts that cite both. A text cited by many posts shows up beside everything, so each companion also
+	 * carries "lift": how many times more often the two are cited together than chance would give, given how often each is cited
+	 * (shared x all posts / (posts citing this text x posts citing the companion)). Lift above 1 means a real affinity.
+	 *
+	 * @param array[] $rows  { post_id, doc, loc, title, yr } from AF_Graph::edge_rows().
+	 * @param string  $doc   Registry id.
+	 * @param int     $loc   Text number.
+	 * @param int     $limit Companions listed in each ranking.
+	 * @return array { found, text, posts[], by_doc[], most_often[], most_distinctive[] }
+	 */
+	public static function neighbours( array $rows, $doc, $loc, $limit = self::NEIGHBOURS ) {
+		$target     = (string) $doc . ':' . (int) $loc;
+		$post_texts = array(); // post id => key => true
+		$by_text    = array(); // key => post id => true
+		$info       = array(); // post id => { id, title, yr }
+		foreach ( $rows as $r ) {
+			$pid                               = (int) $r['post_id'];
+			$key                               = (string) $r['doc'] . ':' . (int) $r['loc'];
+			$post_texts[ $pid ][ $key ]        = true;
+			$by_text[ $key ][ $pid ]           = true;
+			$info[ $pid ]                      = array( 'id' => $pid, 'title' => (string) $r['title'], 'yr' => (int) ( $r['yr'] ?? 0 ) );
+		}
+		$label = function ( $key ) {
+			list( $d, $l ) = explode( ':', $key );
+			return $d . ' ' . (int) $l;
+		};
+		$list = function ( array $ids ) use ( $info ) {
+			krsort( $ids );
+			$out = array();
+			foreach ( array_slice( array_keys( $ids ), 0, self::POSTS_PER_PAIR ) as $pid ) {
+				$out[] = $info[ $pid ];
+			}
+			return $out;
+		};
+		if ( empty( $by_text[ $target ] ) ) {
+			return array( 'found' => false, 'text' => array( 'key' => $target, 'doc' => (string) $doc, 'loc' => (int) $loc, 'label' => $label( $target ), 'posts' => 0 ), 'posts' => array(), 'by_doc' => array(), 'most_often' => array(), 'most_distinctive' => array() );
+		}
+		$mine  = $by_text[ $target ];
+		$total = count( $post_texts );
+		$share = array(); // key => post id => true
+		$docs  = array(); // doc => post id => true
+		foreach ( $mine as $pid => $_ ) {
+			foreach ( $post_texts[ $pid ] as $key => $__ ) {
+				if ( $key === $target ) {
+					continue;
+				}
+				$share[ $key ][ $pid ] = true;
+				$docs[ explode( ':', $key )[0] ][ $pid ] = true;
+			}
+		}
+		$nb = array();
+		foreach ( $share as $key => $ids ) {
+			list( $d, $l ) = explode( ':', $key );
+			$n             = count( $ids );
+			$all           = count( $by_text[ $key ] );
+			$nb[]          = array(
+				'key'    => $key,
+				'doc'    => $d,
+				'loc'    => (int) $l,
+				'label'  => $label( $key ),
+				'shared' => $n,
+				'posts'  => $all,
+				'lift'   => round( ( $n * $total ) / ( count( $mine ) * $all ), 1 ),
+				'list'   => $list( $ids ),
+			);
+		}
+		$cmp = function ( $a, $b, $first, $second ) {
+			return $b[ $first ] <=> $a[ $first ] ?: $b[ $second ] <=> $a[ $second ] ?: strcmp( $a['doc'], $b['doc'] ) ?: $a['loc'] <=> $b['loc'];
+		};
+		$often = $nb;
+		usort( $often, function ( $a, $b ) use ( $cmp ) {
+			return $cmp( $a, $b, 'shared', 'lift' );
+		} );
+		// "Most distinctive": companions seen together more than once, ranked by lift.
+		$dist = array_values( array_filter( $nb, function ( $x ) {
+			return $x['shared'] >= 2;
+		} ) );
+		usort( $dist, function ( $a, $b ) use ( $cmp ) {
+			return $cmp( $a, $b, 'lift', 'shared' );
+		} );
+		$bd = array();
+		foreach ( $docs as $d => $ids ) {
+			$bd[] = array( 'doc' => $d, 'posts' => count( $ids ) );
+		}
+		usort( $bd, function ( $a, $b ) {
+			return $b['posts'] <=> $a['posts'] ?: strcmp( $a['doc'], $b['doc'] );
+		} );
+		return array(
+			'found'            => true,
+			'text'             => array( 'key' => $target, 'doc' => (string) $doc, 'loc' => (int) $loc, 'label' => $label( $target ), 'posts' => count( $mine ) ),
+			'posts'            => $list( $mine ),
+			'by_doc'           => $bd,
+			'most_often'       => array_slice( $often, 0, $limit ),
+			'most_distinctive' => array_slice( $dist, 0, $limit ),
 		);
 	}
 
@@ -217,6 +328,30 @@ class AF_Views {
 				},
 			)
 		);
+	}
+
+	public static function handle_neighbours( WP_REST_Request $req ) {
+		AF_Graph::maybe_install();
+		$scope = in_array( (string) $req['scope'], array( 'weaker', 'all' ), true ) ? (string) $req['scope'] : '';
+		$rows  = AF_Graph::edge_rows( array( 'status' => AF_Graph::status_set( $scope ) ) );
+		$out   = self::neighbours( $rows, sanitize_key( (string) $req['doc'] ), (int) $req['loc'] );
+		$urls  = array();
+		$add   = function ( array &$posts ) use ( &$urls ) {
+			foreach ( $posts as &$post ) {
+				if ( ! isset( $urls[ $post['id'] ] ) ) {
+					$urls[ $post['id'] ] = get_permalink( (int) $post['id'] );
+				}
+				$post['url'] = $urls[ $post['id'] ];
+			}
+		};
+		$add( $out['posts'] );
+		foreach ( array( 'most_often', 'most_distinctive' ) as $k ) {
+			foreach ( $out[ $k ] as &$n ) {
+				$add( $n['list'] );
+			}
+			unset( $n );
+		}
+		return rest_ensure_response( $out );
 	}
 
 	public static function handle( WP_REST_Request $req ) {

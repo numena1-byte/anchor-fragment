@@ -41,5 +41,20 @@ check( '12 no edge ties a paragraph to itself or twice', ! isset( $pe['aa:3|aa:3
 $e = AF_Views::compute( array(), $reg );
 check( '13 an empty graph gives empty views, not errors', 0 === $e['posts'] && array() === $e['by_doc'] && array() === $e['heat'] && array() === $e['top'] && array() === $e['by_year']['years'], json_encode( $e ) );
 
+// What one text is cited with.
+$nb = AF_Views::neighbours( $rows, 'aa', 3 );
+check( '14 neighbours: found, with the posts that cite the text', $nb['found'] && 3 === $nb['text']['posts'] && array( 3, 2, 1 ) === array_column( $nb['posts'], 'id' ), json_encode( $nb['text'] ) );
+$often = array_column( $nb['most_often'], null, 'key' );
+check( '15 neighbours: bb:2 shares two posts, aa:4 and cc:1 one each; the text is not its own neighbour', 2 === $often['bb:2']['shared'] && 1 === $often['aa:4']['shared'] && 1 === $often['cc:1']['shared'] && ! isset( $often['aa:3'] ), json_encode( array_column( $nb['most_often'], 'shared', 'key' ) ) );
+check( '16 neighbours: ranked by posts shared, ties by lift then document and text', 'bb:2' === $nb['most_often'][0]['key'], json_encode( array_column( $nb['most_often'], 'key' ) ) );
+// aa:3 is in 3 of 4 posts, bb:2 in 2 posts, shared 2: lift = 2 x 4 / (3 x 2) = 1.3; cc:1 in 1 post, shared 1: 1 x 4 / (3 x 1) = 1.3.
+check( '17 neighbours: lift is shared x all posts / (posts of each)', 1.3 === $often['bb:2']['lift'] && 1.3 === $often['cc:1']['lift'], json_encode( array_column( $nb['most_often'], 'lift', 'key' ) ) );
+check( '18 neighbours: "most distinctive" leaves out companions seen together only once', array( 'bb:2' ) === array_column( $nb['most_distinctive'], 'key' ), json_encode( array_column( $nb['most_distinctive'], 'key' ) ) );
+check( '19 neighbours: the shared posts are listed for each companion, newest first', array( 2, 1 ) === array_column( $often['bb:2']['list'], 'id' ), json_encode( $often['bb:2']['list'] ) );
+check( '20 neighbours: documents cited alongside, by posts', array( array( 'doc' => 'bb', 'posts' => 2 ), array( 'doc' => 'aa', 'posts' => 1 ), array( 'doc' => 'cc', 'posts' => 1 ) ) === $nb['by_doc'], json_encode( $nb['by_doc'] ) );
+$nf = AF_Views::neighbours( $rows, 'aa', 99 );
+check( '21 neighbours: a text nobody cites is not found, and nothing breaks', ! $nf['found'] && array() === $nf['most_often'] && 0 === $nf['text']['posts'] );
+check( '22 compute lists every cited text for the picker, most cited first', 5 === count( $v['texts'] ) && 'aa:3' === $v['texts'][0]['key'] && 'aa 3' === $v['texts'][0]['label'], json_encode( array_column( $v['texts'], 'key' ) ) );
+
 echo $fail ? "\n$fail FAILED\n" : "\nall passed\n";
 exit( $fail ? 1 : 0 );
