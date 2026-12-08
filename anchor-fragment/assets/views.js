@@ -47,6 +47,9 @@
 	}
 	var grid = null; // cards attach themselves here as soon as they are made: Chart.js and Cytoscape need an attached element
 
+	// REST addresses already hold a "?" on sites with plain permalinks.
+	function withQuery( base, q ) { return base + ( base.indexOf( '?' ) < 0 ? '?' : '&' ) + q; }
+
 	function el( tag, attrs, text ) {
 		var n = document.createElement( tag );
 		Object.keys( attrs || {} ).forEach( function ( k ) { if ( 'style' === k ) { n.style.cssText = attrs[ k ]; } else { n.setAttribute( k, attrs[ k ] ); } } );
@@ -244,7 +247,7 @@
 			var q = new URLSearchParams( { doc: t.doc, loc: String( t.loc ) } );
 			if ( scopeSel.value ) { q.set( 'scope', scopeSel.value ); }
 			head.textContent = 'Loading…';
-			afFetch( cfg, cfg.near + '?' + q.toString(), {} ).then( function ( r ) { return r.json(); } ).then( function ( j ) { data = j; draw(); } )
+			afFetch( cfg, withQuery( cfg.near, q.toString() ), {} ).then( function ( r ) { return r.json(); } ).then( function ( j ) { data = j; draw(); } )
 				.catch( function () { head.textContent = 'Could not load the companions of ' + t.label + '.'; } );
 		}
 		inp.addEventListener( 'change', pick );
@@ -305,7 +308,7 @@
 				if ( ! k || ! k.n ) { return; }
 				panel.show( h.label + ' ' + k.at + ': cited by ' + k.n + ' post' + ( 1 === k.n ? '' : 's' ) + ( k.from !== k.to ? ' (the busiest of texts ' + k.from + '–' + k.to + ')' : '' ), [ { title: 'Loading…', url: '#' } ] );
 				var q = new URLSearchParams( { doc: h.doc, locator: String( k.at ), status: scopeSel.value || '' } );
-				afFetch( cfg, cfg.graph + '?' + q.toString(), {} ).then( function ( r ) { return r.json(); } ).then( function ( j ) {
+				afFetch( cfg, withQuery( cfg.graph, q.toString() ), {} ).then( function ( r ) { return r.json(); } ).then( function ( j ) {
 					var posts = ( j.posts || [] ).slice( 0, 30 );
 					panel.show( h.label + ' ' + k.at + ': cited by ' + k.n + ' post' + ( 1 === k.n ? '' : 's' ) + ( k.from !== k.to ? ' (the busiest of texts ' + k.from + '–' + k.to + ')' : '' ), posts.map( function ( p ) { return { title: p.title, url: p.url }; } ), ( j.posts || [] ).length > 30 ? 'Showing 30.' : '' );
 				} ).catch( function () { panel.show( 'Could not load the posts.', [] ); } );
@@ -423,8 +426,8 @@
 
 	function load() {
 		statusEl.textContent = 'Loading…';
-		var q = scopeSel.value ? '?scope=' + encodeURIComponent( scopeSel.value ) : '';
-		afFetch( cfg, cfg.rest + q, {} ).then( function ( r ) { return r.json().then( function ( j ) { return { ok: r.ok, body: j }; } ); } ).then( function ( res ) {
+		var url = scopeSel.value ? withQuery( cfg.rest, 'scope=' + encodeURIComponent( scopeSel.value ) ) : cfg.rest;
+		afFetch( cfg, url, {} ).then( function ( r ) { return r.json().then( function ( j ) { return { ok: r.ok, body: j }; } ); } ).then( function ( res ) {
 			if ( ! res.ok ) { statusEl.textContent = ''; body.textContent = ''; body.appendChild( el( 'p', { style: 'color:#b32d2e' }, 'Could not load the views: ' + ( res.body.message || 'request failed' ) ) ); return; }
 			render( res.body );
 		} ).catch( function ( e ) { statusEl.textContent = ''; body.textContent = 'Could not load the views (' + e + ').'; } );

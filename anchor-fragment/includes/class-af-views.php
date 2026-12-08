@@ -328,6 +328,17 @@ class AF_Views {
 				},
 			)
 		);
+		register_rest_route(
+			'anchorfrag/v1',
+			'/views/neighbours',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( __CLASS__, 'handle_neighbours' ),
+				'permission_callback' => function () {
+					return current_user_can( 'edit_posts' );
+				},
+			)
+		);
 	}
 
 	public static function handle_neighbours( WP_REST_Request $req ) {
@@ -396,6 +407,7 @@ class AF_Views {
 			'window.afViews = ' . wp_json_encode(
 				array(
 					'rest'  => rest_url( 'anchorfrag/v1/views' ),
+					'near'  => rest_url( 'anchorfrag/v1/views/neighbours' ),
 					'graph' => rest_url( 'anchorfrag/v1/graph' ),
 					'nonce' => wp_create_nonce( 'wp_rest' ),
 				)

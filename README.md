@@ -51,6 +51,10 @@ A cite that starts the sentence right after a quotation and is its subject ("...
 
 On "Citations to fix", the filters are named "Citation and text disagree" and "Text not found".
 
+## 0.25.1: fix
+
+The companions route and its address were missing in 0.25.0 (the card could not load); added. Citation views now also builds REST addresses correctly on sites with plain permalinks.
+
 ## 0.25.0: what a text is cited with
 
 Citation views gains a card for one text: pick any cited text (type it, e.g. "amoris-laetitia 303") and see which other texts the same posts cite, as a bar chart. Two rankings: "most often" (posts in common) and "most distinctive" (lift: how much more often the two texts appear together than their own popularity would explain, so very popular texts do not crowd out real companions). Click a bar for the posts that cite both, with a button to look at that companion next. Data: GET /anchorfrag/v1/views/neighbours?doc=&loc=.
