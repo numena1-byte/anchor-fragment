@@ -33,9 +33,10 @@ class AF_Views {
 	 * @param array[] $rows     { post_id, doc, loc, title, yr } from AF_Graph::edge_rows().
 	 * @param array   $registry id => entry (title, short, expected_count).
 	 * @param array   $terms    post id => [ { id, name } ]: the tags of each post (see terms_for()). Optional.
+	 * @param array   $more     Optional: 'authors' and 'categories', each post id => [ { id, name } ], grouped the same way as the tags.
 	 * @return array
 	 */
-	public static function compute( array $rows, array $registry, array $terms = array() ) {
+	public static function compute( array $rows, array $registry, array $terms = array(), array $more = array() ) {
 		$posts_by_para = array(); // "doc:loc" => post id => title
 		$posts_by_doc  = array(); // doc => post id => true
 		$paras_by_doc  = array(); // doc => loc => post count
@@ -207,6 +208,11 @@ class AF_Views {
 			'posts'       => count( $post_paras ),
 			'texts'       => $texts,
 			'topics'      => self::topics( $rows, $terms ),
+			'groups'      => array(
+				'tags'       => self::topics( $rows, $terms ),
+				'authors'    => self::topics( $rows, $more['authors'] ?? array() ),
+				'categories' => self::topics( $rows, $more['categories'] ?? array() ),
+			),
 			'paragraphs'  => count( $posts_by_para ),
 			'by_doc'      => $docs,
 			'by_year'     => $by_year,
@@ -505,14 +511,25 @@ class AF_Views {
 	}
 
 	/** The tags of the posts in these edges: post id => [ { id, name } ]. Which taxonomies count can be changed with the af_views_taxonomies filter. */
-	public static function terms_for( array $rows ) {
+	public static function terms_for( array $rows, $by = 'tags' ) {
 		global $wpdb;
+		$by = in_array( $by, array( 'authors', 'categories' ), true ) ? $by : 'tags';
 		$ids = array();
 		foreach ( $rows as $r ) {
 			$ids[ (int) $r['post_id'] ] = true;
 		}
 		$out = array();
-		$tax = (array) apply_filters( 'af_views_taxonomies', array( 'post_tag' ) );
+		if ( 'authors' === $by ) {
+			foreach ( array_chunk( array_keys( $ids ), 500 ) as $chunk ) {
+				$in   = implode( ',', array_map( 'intval', $chunk ) );
+				$recs = $wpdb->get_results( "SELECT p.ID AS post_id, u.ID AS id, u.display_name AS name FROM {$wpdb->posts} p JOIN {$wpdb->users} u ON u.ID = p.post_author WHERE p.ID IN ({$in})", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- ids are integers.
+				foreach ( (array) $recs as $x ) {
+					$out[ (int) $x['post_id'] ][] = array( 'id' => (int) $x['id'], 'name' => (string) $x['name'] );
+				}
+			}
+			return $out;
+		}
+		$tax = 'categories' === $by ? array( 'category' ) : (array) apply_filters( 'af_views_taxonomies', array( 'post_tag' ) );
 		if ( ! $ids || ! $tax ) {
 			return $out;
 		}
@@ -569,7 +586,7 @@ class AF_Views {
 		AF_Graph::maybe_install();
 		$scope = in_array( (string) $req['scope'], array( 'weaker', 'all' ), true ) ? (string) $req['scope'] : '';
 		$rows  = AF_Graph::edge_rows( array( 'status' => AF_Graph::status_set( $scope ) ) );
-		$out   = self::topic( $rows, self::terms_for( $rows ), (int) $req['tag'], sanitize_key( (string) $req['doc'] ) );
+		$out   = self::topic( $rows, self::terms_for( $rows, (string) $req['by'] ), (int) $req['tag'], sanitize_key( (string) $req['doc'] ) );
 		$urls  = array();
 		$add   = function ( array &$posts ) use ( &$urls ) {
 			foreach ( $posts as &$post ) {
@@ -618,7 +635,7 @@ class AF_Views {
 		$scope = in_array( (string) $req['scope'], array( 'weaker', 'all' ), true ) ? (string) $req['scope'] : '';
 		$f     = array( 'status' => AF_Graph::status_set( $scope ) );
 		$rows  = AF_Graph::edge_rows( $f );
-		$out   = self::compute( $rows, AF_Service::registry(), self::terms_for( $rows ) );
+		$out   = self::compute( $rows, AF_Service::registry(), self::terms_for( $rows ), array( 'authors' => self::terms_for( $rows, 'authors' ), 'categories' => self::terms_for( $rows, 'categories' ) ) );
 		$sum   = AF_Graph::summary( $f );
 		$out['status_mix'] = $sum['by_status'];
 		$out['scope']      = $scope;

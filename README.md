@@ -51,6 +51,10 @@ A cite that starts the sentence right after a quotation and is its subject ("...
 
 On "Citations to fix", the filters are named "Citation and text disagree" and "Text not found".
 
+## 0.27.0: by author and category
+
+On Citation views, the topics grid and the "What a topic cites" card have a "By tag / author / category" switch. By author shows what each writer cites (is there a distinctive canon per author?); by category does the same for categories. Everything else works as for tags: click a cell for its posts, a name for its texts, hide rows with ×. Hidden rows are remembered per grouping, in the browser only.
+
 ## 0.26.0: topics from tags
 
 Citation views uses the posts' own tags as topic signals (no topic data to maintain; the af_views_taxonomies filter can add categories). Three additions:

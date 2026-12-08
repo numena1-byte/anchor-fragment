@@ -82,5 +82,12 @@ $nt = AF_Views::neighbours( $rows2, 'aa', 1, 20, $terms2 );
 check( '32 neighbours: the tags of the posts that cite the text, most common first', array( array( 'id' => 20, 'name' => 'Alpha', 'posts' => 10 ), array( 'id' => 22, 'name' => 'Gamma', 'posts' => 2 ) ) === $nt['tags'], json_encode( $nt['tags'] ) );
 check( '33 compute with no tags gives an empty topics block', array() === AF_Views::compute( $rows, $reg )['topics']['tags'] && array() === AF_Views::compute( $rows, $reg )['topics']['matrix']['rows'] );
 
+$au = array(); foreach ( array( 101, 102, 103, 104, 105, 106, 107, 108, 109, 110 ) as $p ) { $au[ $p ][] = array( 'id' => 7, 'name' => 'Ann' ); }
+foreach ( array( 201, 202, 203, 204, 205, 206, 207, 208 ) as $p ) { $au[ $p ][] = array( 'id' => 8, 'name' => 'Bob' ); }
+$gc = AF_Views::compute( $rows2, $reg, $terms2, array( 'authors' => $au ) );
+check( '34 groups: tags as before, and a grid of authors with their own cells', 'Alpha' === $gc['groups']['tags']['matrix']['rows'][0]['name'] && array( 'Ann', 'Bob' ) === array_column( $gc['groups']['authors']['matrix']['rows'], 'name' ) && array( 'cc' => 8 ) === $gc['groups']['authors']['matrix']['rows'][1]['cells'] && array() === $gc['groups']['categories']['matrix']['rows'], json_encode( $gc['groups']['authors'] ) );
+$ta = AF_Views::topic( $rows2, $au, 8 );
+check( '35 topic works for an author the same way', $ta['found'] && 'Bob' === $ta['tag']['name'] && 8 === $ta['tag']['posts'] && 'cc:1' === $ta['most_cited'][0]['key'], json_encode( $ta['tag'] ) );
+
 echo $fail ? "\n$fail FAILED\n" : "\nall passed\n";
 exit( $fail ? 1 : 0 );

@@ -273,25 +273,36 @@
 
 	/* ---------------------------------------------------------------- topics (from the posts' tags) */
 
-	var HIDDEN_KEY = 'afViewsHiddenTags';
-	function hiddenTags() { try { return JSON.parse( window.localStorage.getItem( HIDDEN_KEY ) || '[]' ); } catch ( e ) { return []; } }
-	function saveHidden( list ) { try { window.localStorage.setItem( HIDDEN_KEY, JSON.stringify( list ) ); } catch ( e ) { /* a convenience only */ } }
+	var GROUPS = { tags: { one: 'tag', Cap: 'Tag', hint: 'Tags that are really people, series or formats can be hidden with × (kept in this browser).' }, authors: { one: 'author', Cap: 'Author', hint: 'Hide any author with × (kept in this browser).' }, categories: { one: 'category', Cap: 'Category', hint: 'Hide any category with × (kept in this browser).' } };
+	var groupBy = 'tags', onGroup = []; // Which way the topic grid and topic card slice the posts; the grid's selector sets it.
+	function hiddenKey() { return 'tags' === groupBy ? 'afViewsHiddenTags' : 'afViewsHidden_' + groupBy; }
+	function hiddenTags() { try { return JSON.parse( window.localStorage.getItem( hiddenKey() ) || '[]' ); } catch ( e ) { return []; } }
+	function saveHidden( list ) { try { window.localStorage.setItem( hiddenKey(), JSON.stringify( list ) ); } catch ( e ) { /* a convenience only */ } }
 
 	function topicGrid( v ) {
-		var m = v.topics.matrix;
-		var c = card( 'Topics and the documents they cite', 'One row for each tag your posts carry. Each cell is the posts under that tag that cite the document, shaded by the share of the tag’s posts. Click a cell for the posts, a tag to see which texts it cites. Tags that are really people, series or formats can be hidden with × (kept in this browser).', true );
-		if ( ! m.rows.length ) { c.appendChild( el( 'p', {}, 'No tag has enough posts in the graph yet.' ) ); return c; }
+		var m = null, g = GROUPS.tags;
+		onGroup = [];
+		var c = card( 'Topics and the documents they cite', 'x', true );
+		var intro = c.querySelector( 'p' );
 		var panel = postsPanel();
+		var sel = el( 'select', { 'aria-label': 'Group posts by' } );
+		[ 'tags', 'authors', 'categories' ].forEach( function ( k ) { sel.appendChild( el( 'option', { value: k }, 'By ' + GROUPS[ k ].one ) ); } );
+		var ctl = el( 'p', { style: 'margin:0 0 .6em' } ); ctl.appendChild( sel );
 		var note = el( 'p', { style: 'margin:0 0 .5em;color:#646970' } );
 		var wrap = el( 'div', { style: 'overflow-x:auto' } );
-		c.appendChild( note ); c.appendChild( wrap ); c.appendChild( panel );
+		c.appendChild( ctl ); c.appendChild( note ); c.appendChild( wrap ); c.appendChild( panel );
+		sel.value = groupBy;
+		sel.addEventListener( 'change', function () { groupBy = sel.value; panel.style.display = 'none'; build(); onGroup.forEach( function ( f ) { f(); } ); } );
 
 		function build() {
+			m = v.groups[ groupBy ].matrix; g = GROUPS[ groupBy ];
+			intro.textContent = 'One row for each ' + g.one + ' your posts carry. Each cell is the posts under that ' + g.one + ' that cite the document, shaded by the share of that ' + g.one + '’s posts. Click a cell for the posts, a name to see which texts it cites. ' + g.hint;
 			var hide = hiddenTags();
 			wrap.textContent = '';
+			if ( ! m.rows.length ) { note.textContent = 'No ' + g.one + ' has enough posts in the graph yet.'; return; }
 			var tbl = el( 'table', { style: 'border-collapse:separate;border-spacing:2px;font-size:12px' } );
 			var th = el( 'tr' );
-			th.appendChild( el( 'th', { style: 'text-align:left;vertical-align:bottom;padding:0 .5em .3em 0;font-weight:600' }, 'Tag (posts)' ) );
+			th.appendChild( el( 'th', { style: 'text-align:left;vertical-align:bottom;padding:0 .5em .3em 0;font-weight:600' }, g.Cap + ' (posts)' ) );
 			m.docs.forEach( function ( d ) { th.appendChild( el( 'th', { style: 'vertical-align:bottom;height:9.5em;padding:0;font-weight:600' } ) ).appendChild( el( 'div', { style: 'writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;margin:0 auto' }, d ) ); } );
 			tbl.appendChild( th );
 			var shown = 0;
@@ -300,9 +311,9 @@
 				shown++;
 				var tr = el( 'tr' );
 				var nm = el( 'td', { style: 'padding:0 .5em 0 0;white-space:nowrap' } );
-				var x = el( 'button', { type: 'button', 'class': 'button-link', title: 'Hide this tag', 'aria-label': 'Hide ' + r.name, style: 'color:#a7aaad;text-decoration:none;margin-right:.3em' }, '×' );
+				var x = el( 'button', { type: 'button', 'class': 'button-link', title: 'Hide this ' + g.one, 'aria-label': 'Hide ' + r.name, style: 'color:#a7aaad;text-decoration:none;margin-right:.3em' }, '×' );
 				x.addEventListener( 'click', function () { var h = hiddenTags(); h.push( r.id ); saveHidden( h ); build(); } );
-				var tg = el( 'button', { type: 'button', 'class': 'button-link', title: 'See which texts this tag cites' }, r.name );
+				var tg = el( 'button', { type: 'button', 'class': 'button-link', title: 'See which texts this ' + g.one + ' cites' }, r.name );
 				tg.addEventListener( 'click', function () { if ( selectTopic ) { selectTopic( r.id ); } } );
 				nm.appendChild( x ); nm.appendChild( tg ); nm.appendChild( el( 'span', { style: 'color:#646970' }, ' (' + r.posts + ')' ) );
 				tr.appendChild( nm );
@@ -312,7 +323,7 @@
 					if ( n ) {
 						td.addEventListener( 'click', function () {
 							panel.show( r.name + ' and ' + d + ': ' + n + ' posts', [ { title: 'Loading…', url: '#' } ] );
-							var q = new URLSearchParams( { tag: String( r.id ), doc: d } );
+							var q = new URLSearchParams( { tag: String( r.id ), doc: d, by: groupBy } );
 							if ( scopeSel.value ) { q.set( 'scope', scopeSel.value ); }
 							afFetch( cfg, withQuery( cfg.topic, q.toString() ), {} ).then( function ( x ) { return x.json(); } ).then( function ( j ) {
 								panel.show( r.name + ' and ' + d + ': ' + n + ( 1 === n ? ' post' : ' posts' ), j.posts || [], ( j.posts || [] ).length < n ? 'Showing the ' + ( j.posts || [] ).length + ' most recent.' : '' );
@@ -337,17 +348,13 @@
 	}
 
 	function topicCard( v ) {
-		var c = card( 'What a topic cites', 'Pick a tag to see which texts the posts under it cite. “Most cited” counts posts. “Most distinctive” shows the texts that turn up under this tag more than across all your posts, by how many times more, so the texts that define a topic are not buried by the ones every post cites.', true );
-		var tags = v.topics.tags;
-		var byName = {}, byId = {}, seen = {};
-		tags.forEach( function ( t ) { var k = t.name.toLowerCase(); seen[ k ] = ( seen[ k ] || 0 ) + 1; } );
-		tags.forEach( function ( t ) { t.shown = seen[ t.name.toLowerCase() ] > 1 ? t.name + ' #' + t.id : t.name; byName[ t.shown.toLowerCase() ] = t; byId[ t.id ] = t; } );
-		if ( ! tags.length ) { c.appendChild( el( 'p', {}, 'No tag has enough posts in the graph yet.' ) ); return c; }
+		var c = card( 'What a topic cites', 'x', true );
+		var intro = c.querySelector( 'p' );
+		var tags = [], byName = {}, byId = {};
 		var ctl = el( 'p', { style: 'margin:0 0 .6em;display:flex;flex-wrap:wrap;gap:.6em 1.2em;align-items:center' } );
 		var list = el( 'datalist', { id: 'af-views-tags' } );
-		tags.forEach( function ( t ) { list.appendChild( el( 'option', { value: t.shown, label: t.posts + ' posts' } ) ); } );
-		var inp = el( 'input', { type: 'text', list: 'af-views-tags', placeholder: 'a tag, e.g. liturgy', style: 'min-width:16em', 'aria-label': 'Tag' } );
-		var lab1 = el( 'label' ); lab1.appendChild( document.createTextNode( 'Tag ' ) ); lab1.appendChild( inp );
+		var inp = el( 'input', { type: 'text', list: 'af-views-tags', style: 'min-width:16em' } );
+		var lab1 = el( 'label' ); var labTxt = document.createTextNode( 'Tag ' ); lab1.appendChild( labTxt ); lab1.appendChild( inp );
 		var sort = el( 'select', { 'aria-label': 'Ranking' } );
 		sort.appendChild( el( 'option', { value: 'most_cited' }, 'Most cited' ) );
 		sort.appendChild( el( 'option', { value: 'most_distinctive' }, 'Most distinctive' ) );
@@ -366,12 +373,12 @@
 			holder.textContent = ''; panel.style.display = 'none'; head.textContent = '';
 			if ( ! data ) { return; }
 			var t = data.tag;
-			if ( ! data.found ) { head.textContent = ( t.name || 'This tag' ) + ' has no posts in this view.'; return; }
+			if ( ! data.found ) { head.textContent = ( t.name || 'This ' + GROUPS[ groupBy ].one ) + ' has no posts in this view.'; return; }
 			head.appendChild( el( 'strong', {}, t.name ) );
 			head.appendChild( document.createTextNode( ': ' + t.posts + ( 1 === t.posts ? ' post' : ' posts' ) + ' in the graph, citing ' + data.by_doc.length + ( 1 === data.by_doc.length ? ' document' : ' documents' ) + ( data.by_doc.length ? ', mostly ' + data.by_doc.slice( 0, 4 ).map( function ( d ) { return d.doc + ' (' + d.posts + ')'; } ).join( ', ' ) : '' ) + '.' ) );
 			var lift = 'most_distinctive' === sort.value;
 			var rows = ( data[ sort.value ] || [] ).slice( 0, 15 );
-			if ( ! rows.length ) { holder.appendChild( el( 'p', { style: 'color:#646970' }, lift ? 'No text turns up under this tag more than across all posts, in at least two posts, yet.' : 'No texts.' ) ); return; }
+			if ( ! rows.length ) { holder.appendChild( el( 'p', { style: 'color:#646970' }, lift ? 'No text turns up under this ' + GROUPS[ groupBy ].one + ' more than across all posts, in at least two posts, yet.' : 'No texts.' ) ); return; }
 			var box = el( 'div', { style: 'position:relative;height:' + ( 50 + rows.length * 26 ) + 'px' } );
 			var cv = el( 'canvas' );
 			box.appendChild( cv ); holder.appendChild( box );
@@ -379,7 +386,7 @@
 				type: 'bar',
 				data: { labels: rows.map( function ( n ) { return n.label; } ), datasets: [ { data: rows.map( function ( n ) { return lift ? n.lift : n.posts; } ), backgroundColor: rows.map( function ( n ) { return fill( n.doc ); } ), borderRadius: 2 } ] },
 				options: Object.assign( barDefaults( true ), {
-					scales: { x: { grid: { color: '#eef0f2' }, ticks: { precision: lift ? 1 : 0 }, title: { display: true, text: lift ? 'times more often under this tag than across all posts' : 'posts under this tag that cite it' } }, y: { grid: { display: false } } },
+					scales: { x: { grid: { color: '#eef0f2' }, ticks: { precision: lift ? 1 : 0 }, title: { display: true, text: lift ? 'times more often under this ' + GROUPS[ groupBy ].one + ' than across all posts' : 'posts under this ' + GROUPS[ groupBy ].one + ' that cite it' } }, y: { grid: { display: false } } },
 					plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: {
 						title: function ( it ) { return rows[ it[ 0 ].dataIndex ].label; },
 						label: function ( it ) { var n = rows[ it.dataIndex ]; return [ n.posts + ' of the ' + t.posts + ' posts (' + n.share + '%) cite it', n.all + ' posts cite it in all', n.lift + ' times more often here than overall' ]; }
@@ -398,7 +405,7 @@
 		function pick() {
 			var t = byName[ inp.value.trim().toLowerCase() ];
 			if ( ! t ) { return; }
-			var q = new URLSearchParams( { tag: String( t.id ) } );
+			var q = new URLSearchParams( { tag: String( t.id ), by: groupBy } );
 			if ( scopeSel.value ) { q.set( 'scope', scopeSel.value ); }
 			head.textContent = 'Loading…';
 			afFetch( cfg, withQuery( cfg.topic, q.toString() ), {} ).then( function ( r ) { return r.json(); } ).then( function ( j ) { data = j; draw(); } )
@@ -407,8 +414,24 @@
 		inp.addEventListener( 'change', pick );
 		sort.addEventListener( 'change', draw );
 		selectTopic = function ( id ) { var t = byId[ id ]; if ( ! t ) { return; } inp.value = t.shown; pick(); c.scrollIntoView( { behavior: 'smooth', block: 'start' } ); };
-		var first = tags.filter( function ( t ) { return t.posts >= 8; } )[ 0 ] || tags[ 0 ];
-		inp.value = first.shown; pick();
+		function setup() {
+			var g = GROUPS[ groupBy ];
+			tags = v.groups[ groupBy ].tags; byName = {}; byId = {}; data = null;
+			var seen = {};
+			tags.forEach( function ( t ) { var k = t.name.toLowerCase(); seen[ k ] = ( seen[ k ] || 0 ) + 1; } );
+			tags.forEach( function ( t ) { t.shown = seen[ t.name.toLowerCase() ] > 1 ? t.name + ' #' + t.id : t.name; byName[ t.shown.toLowerCase() ] = t; byId[ t.id ] = t; } );
+			intro.textContent = 'Pick a ' + g.one + ' to see which texts the posts under it cite. “Most cited” counts posts. “Most distinctive” shows the texts that turn up under this ' + g.one + ' more than across all your posts, by how many times more, so the texts that define a topic are not buried by the ones every post cites.';
+			labTxt.nodeValue = g.Cap + ' '; inp.placeholder = 'tag' === groupBy ? 'a tag, e.g. liturgy' : 'a ' + g.one; inp.setAttribute( 'aria-label', g.Cap );
+			list.textContent = '';
+			tags.forEach( function ( t ) { list.appendChild( el( 'option', { value: t.shown, label: t.posts + ' posts' } ) ); } );
+			inp.value = ''; holder.textContent = ''; head.textContent = ''; panel.style.display = 'none';
+			if ( chart ) { chart.destroy(); chart = null; }
+			if ( ! tags.length ) { head.textContent = 'No ' + g.one + ' has enough posts in the graph yet.'; return; }
+			var first = tags.filter( function ( t ) { return t.posts >= 8; } )[ 0 ] || tags[ 0 ];
+			inp.value = first.shown; pick();
+		}
+		onGroup.push( setup );
+		setup();
 		return c;
 	}
 
