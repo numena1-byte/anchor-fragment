@@ -121,6 +121,41 @@
 		return c;
 	}
 
+	/* ---------------------------------------------------------------- document clouds */
+
+	// Words sized by posts, in alphabetical order, coloured as in the charts. Sizes are relative to the biggest word shown.
+	function cloud( items, labelOf, titleOf, base, span ) {
+		var d = el( 'div', { style: 'display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:.15em .6em;line-height:1.15;padding:.3em' } );
+		var max = Math.max.apply( null, items.map( function ( i ) { return i.posts; } ).concat( [ 1 ] ) );
+		items.slice().sort( function ( a, b ) { return labelOf( a ).localeCompare( labelOf( b ) ); } ).forEach( function ( i ) {
+			var size = base + span * Math.sqrt( i.posts / max );
+			d.appendChild( el( 'span', { style: 'font-size:' + size.toFixed( 2 ) + 'em;font-weight:' + ( i.posts / max > .35 ? 600 : 400 ) + ';color:' + ( colorOf[ i.doc ] || '#50575e' ), title: titleOf( i ) }, labelOf( i ) ) );
+		} );
+		return d;
+	}
+
+	function docCloud( v ) {
+		var c = card( 'Document cloud', 'Every document, sized by the number of posts that cite it.', true );
+		var info = {}; v.by_doc.forEach( function ( d ) { info[ d.doc ] = d; } );
+		c.appendChild( cloud( v.by_doc, function ( d ) { return d.label; }, function ( d ) { return d.title + ': ' + d.posts + ' posts'; }, .85, 2.6 ) );
+		return c;
+	}
+
+	function authorClouds( v ) {
+		var c = card( 'Document cloud per author', 'What each author cites, sized by that author’s own posts, so the biggest word is their most cited document, not necessarily the archive’s.', true );
+		var info = {}; v.by_doc.forEach( function ( d ) { info[ d.doc ] = d; } );
+		if ( ! v.authors_cloud.length ) { c.appendChild( el( 'p', {}, 'No author has enough posts in the graph yet.' ) ); return c; }
+		var g = el( 'div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:1em' } );
+		v.authors_cloud.forEach( function ( a ) {
+			var b = el( 'div', { style: 'border:1px solid #dcdcde;border-radius:4px;padding:.5em .8em' } );
+			b.appendChild( el( 'div', { style: 'font-weight:600;margin-bottom:.2em' }, a.name + ' ' ) ).appendChild( el( 'span', { style: 'font-weight:400;color:#646970' }, '(' + a.posts + ' posts)' ) );
+			b.appendChild( cloud( a.docs.slice( 0, 24 ), function ( d ) { return ( info[ d.doc ] || { label: d.doc } ).label; }, function ( d ) { return ( info[ d.doc ] ? info[ d.doc ].title : d.doc ) + ': ' + d.posts + ' of ' + a.posts + ' posts'; }, .8, 1.6 ) );
+			g.appendChild( b );
+		} );
+		c.appendChild( g );
+		return c;
+	}
+
 	function statusChart( v ) {
 		var c = card( 'How sure the matcher is', 'Every edge in the graph by what the matcher concluded, whichever view is chosen above. The graph keeps them all; the other charts here use only the confident ones unless you pick the wider view.' );
 		var rows = v.status_mix.slice();
@@ -595,6 +630,8 @@
 		// Kept for now: most cited documents, most cited texts, citations over the years, and the two maps. The other views
 		// (match confidence, companions, topics, heat strips) are still in this file, switched off, and can be added back here.
 		grid.appendChild( docsChart( v ) );
+		grid.appendChild( docCloud( v ) );
+		grid.appendChild( authorClouds( v ) );
 		grid.appendChild( topChart( v, postsPanel() ) );
 		grid.appendChild( yearChart( v ) );
 		grid.appendChild( docNetwork( v ) );

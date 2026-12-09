@@ -51,6 +51,10 @@ A cite that starts the sentence right after a quotation and is its subject ("...
 
 On "Citations to fix", the filters are named "Citation and text disagree" and "Text not found".
 
+## 0.29.0: document clouds
+
+Citation views gains two trial views: "Document cloud" (every document, sized by the posts that cite it, coloured as in the charts) and "Document cloud per author" (one small cloud per author with at least 8 posts, sized by that author's own posts).
+
 ## 0.28.0: Citation views trimmed to five
 
 Citation views shows five views for now: Most cited documents (renamed from "Which documents get cited"), Most cited texts, Citations over the years, Documents cited together and Texts cited together. The match-confidence chart, the companions card, the topics grid and card (tags, authors, categories) and the heat strips are switched off in the page but still in the code (assets/views.js and class-af-views.php), so they can be turned back on.

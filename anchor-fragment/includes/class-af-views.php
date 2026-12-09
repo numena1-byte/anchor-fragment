@@ -208,6 +208,7 @@ class AF_Views {
 			'posts'       => count( $post_paras ),
 			'texts'       => $texts,
 			'topics'      => self::topics( $rows, $terms ),
+			'authors_cloud' => self::author_docs( $rows, $more['authors'] ?? array() ),
 			'groups'      => array(
 				'tags'       => self::topics( $rows, $terms ),
 				'authors'    => self::topics( $rows, $more['authors'] ?? array() ),
@@ -346,6 +347,48 @@ class AF_Views {
 			return $b['posts'] <=> $a['posts'] ?: strcmp( $a['name'], $b['name'] );
 		} );
 		return array_slice( $out, 0, $limit );
+	}
+
+	/**
+	 * Posts per document for each author, for the document clouds.
+	 *
+	 * @param array $authors post id => [ { id, name } ].
+	 * @return array[] { id, name, posts, docs: [ { doc, posts } ] }, authors with at least MIN_TAG_POSTS posts, most posts first.
+	 */
+	public static function author_docs( array $rows, array $authors ) {
+		$post_docs = array();
+		foreach ( $rows as $r ) {
+			$post_docs[ (int) $r['post_id'] ][ (string) $r['doc'] ] = true;
+		}
+		$by = array(); // id => { name, posts: pid => true }
+		foreach ( $post_docs as $pid => $_ ) {
+			foreach ( $authors[ $pid ] ?? array() as $a ) {
+				$by[ (int) $a['id'] ]['name']          = (string) $a['name'];
+				$by[ (int) $a['id'] ]['posts'][ $pid ] = true;
+			}
+		}
+		$out = array();
+		foreach ( $by as $id => $a ) {
+			if ( count( $a['posts'] ) < self::MIN_TAG_POSTS ) {
+				continue;
+			}
+			$n = array();
+			foreach ( $a['posts'] as $pid => $__ ) {
+				foreach ( $post_docs[ $pid ] as $d => $___ ) {
+					$n[ $d ] = ( $n[ $d ] ?? 0 ) + 1;
+				}
+			}
+			arsort( $n );
+			$docs = array();
+			foreach ( $n as $d => $c ) {
+				$docs[] = array( 'doc' => (string) $d, 'posts' => $c );
+			}
+			$out[] = array( 'id' => $id, 'name' => $a['name'], 'posts' => count( $a['posts'] ), 'docs' => $docs );
+		}
+		usort( $out, function ( $x, $y ) {
+			return $y['posts'] <=> $x['posts'] ?: strcmp( $x['name'], $y['name'] );
+		} );
+		return $out;
 	}
 
 	/**

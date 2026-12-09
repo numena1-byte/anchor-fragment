@@ -89,5 +89,9 @@ check( '34 groups: tags as before, and a grid of authors with their own cells', 
 $ta = AF_Views::topic( $rows2, $au, 8 );
 check( '35 topic works for an author the same way', $ta['found'] && 'Bob' === $ta['tag']['name'] && 8 === $ta['tag']['posts'] && 'cc:1' === $ta['most_cited'][0]['key'], json_encode( $ta['tag'] ) );
 
+$ac = AF_Views::author_docs( $rows2, $au );
+check( '36 author clouds: posts per document for each author with enough posts, most posts first', array( 'Ann', 'Bob' ) === array_column( $ac, 'name' ) && array( array( 'doc' => 'aa', 'posts' => 10 ), array( 'doc' => 'bb', 'posts' => 3 ) ) === $ac[0]['docs'] && array( array( 'doc' => 'cc', 'posts' => 8 ) ) === $ac[1]['docs'], json_encode( $ac ) );
+check( '37 compute carries the author clouds, empty without authors', array() === AF_Views::compute( $rows, $reg )['authors_cloud'] );
+
 echo $fail ? "\n$fail FAILED\n" : "\nall passed\n";
 exit( $fail ? 1 : 0 );
