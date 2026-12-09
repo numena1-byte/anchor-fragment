@@ -51,6 +51,10 @@ A cite that starts the sentence right after a quotation and is its subject ("...
 
 On "Citations to fix", the filters are named "Citation and text disagree" and "Text not found".
 
+## 0.30.1
+
+Related citations: card links and buttons keep their own look against theme link styles.
+
 ## 0.30.0: Related citations after each post
 
 Every post (and page) that has confident citations gets a block after its text: a carousel of other posts that cite the same texts (headline, featured image, date, and the texts they share), and a list of the documents the post cites. Only confident citations count. Posts are ranked by shared texts, with a text that many posts cite counting for less than a rare one. The carousel has a switch between "Across the site" (the default) and "Same author"; an "Other sites" tab appears only when something supplies AT-record results through the `af_related_cross_site` filter (returning a list of { title, url, image, date, site, shared[] }). Turn the block off with the option `af_related` set to 0 or the `af_related_enabled` filter; the option `af_related_scope` set to `author` makes the author tab the default. Results are cached for six hours.
