@@ -51,6 +51,10 @@ A cite that starts the sentence right after a quotation and is its subject ("...
 
 On "Citations to fix", the filters are named "Citation and text disagree" and "Text not found".
 
+## 0.31.1
+
+Cited in this post: the documents sit side by side and wrap, using the full width of the box.
+
 ## 0.31.0: one box, cited texts first
 
 The Related citations block is now one box with two parts: "Cited in this post" first (each document with its texts as small tags), then "You may also like…" (the carousel of posts that cite the same texts). Each part is its own method (`AF_Related::cited_part()`, `AF_Related::related_part()`), and the option `af_related_parts` (default `cited,related`; `related,cited` swaps them; one name shows only that part) or the `af_related_parts` filter controls which appear and in what order. To use this in place of a theme's own related posts, switch the theme's off (in Hueman Pro: Customizer > Single post > Related posts).
