@@ -164,12 +164,35 @@ class AF_Related {
 
 	/* ------------------------------------------------------------------ output */
 
+	/** The parts of the block, in order: "cited" (documents this post cites) and "related" (the carousel). */
+	public static function parts() {
+		$opt   = (string) get_option( 'af_related_parts', 'cited,related' );
+		$parts = array_values( array_intersect( array_map( 'trim', explode( ',', $opt ) ), array( 'cited', 'related' ) ) );
+		$parts = (array) apply_filters( 'af_related_parts', $parts ? $parts : array( 'cited', 'related' ) );
+		return array_values( array_intersect( $parts, array( 'cited', 'related' ) ) );
+	}
+
+	/** The block: one box holding the parts. Each part is its own method, so they can be shown apart or reordered. */
 	public static function html( $post_id ) {
 		$d = self::related( $post_id );
 		if ( empty( $d['mine'] ) ) {
 			return '';
 		}
-		$reg    = AF_Service::registry();
+		$reg = AF_Service::registry();
+		$out = '';
+		foreach ( self::parts() as $part ) {
+			$out .= 'cited' === $part ? self::cited_part( $d['mine'], $reg ) : self::related_part( $post_id, $d, $reg );
+		}
+		if ( '' === $out ) {
+			return '';
+		}
+		wp_enqueue_style( 'af-related', plugins_url( 'assets/related.css', AF_DIR . 'anchor-fragment.php' ), array(), AF_VERSION );
+		wp_enqueue_script( 'af-related', plugins_url( 'assets/related.js', AF_DIR . 'anchor-fragment.php' ), array(), AF_VERSION, true );
+		return '<aside class="afrel" aria-label="Citations in this post and related posts">' . $out . '</aside>';
+	}
+
+	/** The carousel of posts citing the same texts, with the scope tabs. */
+	public static function related_part( $post_id, array $d, array $reg ) {
 		$scopes = array(
 			'site'   => array( 'Across the site', $d['site'] ),
 			'author' => array( 'Same author', $d['author'] ),
@@ -178,38 +201,34 @@ class AF_Related {
 		if ( is_array( $cross ) ) {
 			$scopes['cross'] = array( 'Other sites', $cross );
 		}
-		$scopes  = array_filter( $scopes, function ( $s ) {
+		$scopes = array_filter( $scopes, function ( $s ) {
 			return ! empty( $s[1] );
 		} );
+		if ( ! $scopes ) {
+			return '';
+		}
 		$default = 'author' === get_option( self::SCOPE, 'site' ) ? 'author' : 'site';
 		if ( ! isset( $scopes[ $default ] ) ) {
 			$default = (string) key( $scopes );
 		}
-		wp_enqueue_style( 'af-related', plugins_url( 'assets/related.css', AF_DIR . 'anchor-fragment.php' ), array(), AF_VERSION );
-		wp_enqueue_script( 'af-related', plugins_url( 'assets/related.js', AF_DIR . 'anchor-fragment.php' ), array(), AF_VERSION, true );
-
-		$o = '<aside class="afrel" aria-label="Related citations">';
-		if ( $scopes ) {
-			$o .= '<div class="afrel-head"><h2 class="afrel-title">More posts citing the same texts</h2>';
-			if ( count( $scopes ) > 1 ) {
-				$o .= '<div class="afrel-tabs" role="tablist">';
-				foreach ( $scopes as $k => $s ) {
-					$o .= '<button type="button" role="tab" class="afrel-tab" data-scope="' . esc_attr( $k ) . '" aria-selected="' . ( $k === $default ? 'true' : 'false' ) . '">' . esc_html( $s[0] ) . '</button>';
-				}
-				$o .= '</div>';
+		$o  = '<section class="afrel-part afrel-more"><div class="afrel-head"><div><h2 class="afrel-title">You may also like…</h2><p class="afrel-note">Posts that cite the same texts</p></div>';
+		if ( count( $scopes ) > 1 ) {
+			$o .= '<div class="afrel-tabs" role="tablist">';
+			foreach ( $scopes as $k => $s ) {
+				$o .= '<button type="button" role="tab" class="afrel-tab" data-scope="' . esc_attr( $k ) . '" aria-selected="' . ( $k === $default ? 'true' : 'false' ) . '">' . esc_html( $s[0] ) . '</button>';
 			}
 			$o .= '</div>';
-			foreach ( $scopes as $k => $s ) {
-				$o .= '<div class="afrel-panel" data-scope="' . esc_attr( $k ) . '"' . ( $k === $default ? '' : ' hidden' ) . '>';
-				$o .= '<button type="button" class="afrel-nav afrel-prev" aria-label="Previous">‹</button><ul class="afrel-track">';
-				foreach ( $s[1] as $item ) {
-					$o .= self::card( $item, $reg );
-				}
-				$o .= '</ul><button type="button" class="afrel-nav afrel-next" aria-label="Next">›</button></div>';
-			}
 		}
-		$o .= self::cited_list( $d['mine'], $reg );
-		return $o . '</aside>';
+		$o .= '</div>';
+		foreach ( $scopes as $k => $s ) {
+			$o .= '<div class="afrel-panel" data-scope="' . esc_attr( $k ) . '"' . ( $k === $default ? '' : ' hidden' ) . '>';
+			$o .= '<button type="button" class="afrel-nav afrel-prev" aria-label="Previous">‹</button><ul class="afrel-track">';
+			foreach ( $s[1] as $item ) {
+				$o .= self::card( $item, $reg );
+			}
+			$o .= '</ul><button type="button" class="afrel-nav afrel-next" aria-label="Next">›</button></div>';
+		}
+		return $o . '</section>';
 	}
 
 	/** One carousel card: a post (from this site) or an item from another site. */
@@ -242,15 +261,21 @@ class AF_Related {
 		return $o . '</a></li>';
 	}
 
-	/** "Cited in this post": the documents, with the texts. */
-	private static function cited_list( array $mine, array $reg ) {
-		$o = '<div class="afrel-cited"><h3 class="afrel-sub">Cited in this post</h3><ul>';
+	/** "Cited in this post": each document with its texts as small tags. */
+	public static function cited_part( array $mine, array $reg ) {
+		$o = '<section class="afrel-part afrel-cited"><h2 class="afrel-title">Cited in this post</h2><ul class="afrel-docs">';
 		foreach ( self::by_document( $mine ) as $doc => $locs ) {
 			$title = $reg[ $doc ]['title'] ?? $doc;
 			$name  = ! empty( $reg[ $doc ]['url'] ) ? '<a href="' . esc_url( $reg[ $doc ]['url'] ) . '">' . esc_html( $title ) . '</a>' : esc_html( $title );
-			$list  = implode( ', ', array_slice( $locs, 0, 12 ) ) . ( count( $locs ) > 12 ? '…' : '' );
-			$o    .= '<li>' . $name . ' <span class="afrel-locs">' . esc_html( ( 1 === count( $locs ) ? 'no. ' : 'nos. ' ) . $list ) . '</span></li>';
+			$o    .= '<li><span class="afrel-doc">' . $name . '</span> <span class="afrel-pills">';
+			foreach ( array_slice( $locs, 0, 12 ) as $l ) {
+				$o .= '<span class="afrel-pill">' . (int) $l . '</span>';
+			}
+			if ( count( $locs ) > 12 ) {
+				$o .= '<span class="afrel-pill afrel-more-pill">+' . ( count( $locs ) - 12 ) . '</span>';
+			}
+			$o .= '</span></li>';
 		}
-		return $o . '</ul></div>';
+		return $o . '</ul></section>';
 	}
 }
