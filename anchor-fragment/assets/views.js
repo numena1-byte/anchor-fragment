@@ -627,10 +627,9 @@
 		statusEl.textContent = v.posts + ' posts, ' + v.paragraphs + ' texts';
 		grid = el( 'div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:0 1.25em;max-width:1400px' } );
 		body.appendChild( grid );
-		// Kept for now: most cited documents, most cited texts, citations over the years, and the two maps. The other views
+		// Kept for now: most cited documents, document cloud per author, most cited texts, citations over the years, and the two maps. The other views
 		// (match confidence, companions, topics, heat strips) are still in this file, switched off, and can be added back here.
 		grid.appendChild( docsChart( v ) );
-		grid.appendChild( docCloud( v ) );
 		grid.appendChild( authorClouds( v ) );
 		grid.appendChild( topChart( v, postsPanel() ) );
 		grid.appendChild( yearChart( v ) );

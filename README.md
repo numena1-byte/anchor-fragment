@@ -51,9 +51,9 @@ A cite that starts the sentence right after a quotation and is its subject ("...
 
 On "Citations to fix", the filters are named "Citation and text disagree" and "Text not found".
 
-## 0.29.0: document clouds
+## 0.29.0: document cloud per author
 
-Citation views gains two trial views: "Document cloud" (every document, sized by the posts that cite it, coloured as in the charts) and "Document cloud per author" (one small cloud per author with at least 8 posts, sized by that author's own posts).
+Citation views gains "Document cloud per author" (one small cloud per author with at least 8 posts, sized by that author's own posts). (0.29.0 also had a cloud of all documents; it was dropped as not adding much beyond the bar chart. docCloud() is still in views.js, switched off.)
 
 ## 0.28.0: Citation views trimmed to five
 
