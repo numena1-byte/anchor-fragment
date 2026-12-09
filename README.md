@@ -51,6 +51,10 @@ A cite that starts the sentence right after a quotation and is its subject ("...
 
 On "Citations to fix", the filters are named "Citation and text disagree" and "Text not found".
 
+## 0.30.2
+
+Related citations: no list bullets beside the carousel cards.
+
 ## 0.30.1
 
 Related citations: card links and buttons keep their own look against theme link styles.

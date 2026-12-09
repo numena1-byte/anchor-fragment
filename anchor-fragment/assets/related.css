@@ -27,3 +27,6 @@
 .afrel-cited ul{margin:0;padding-left:1.2em}
 .afrel-locs{opacity:.7;font-size:.9em}
 @media (max-width:600px){.afrel-nav{display:none}.afrel-card{flex-basis:70%}}
+.afrel .afrel-track,.afrel .afrel-track>li{list-style:none!important;margin-left:0}
+.afrel .afrel-card::marker{content:none}
+.afrel .afrel-card::before{content:none!important}
