@@ -51,6 +51,10 @@ A cite that starts the sentence right after a quotation and is its subject ("...
 
 On "Citations to fix", the filters are named "Citation and text disagree" and "Text not found".
 
+## 0.28.0: Citation views trimmed to five
+
+Citation views shows five views for now: Most cited documents (renamed from "Which documents get cited"), Most cited texts, Citations over the years, Documents cited together and Texts cited together. The match-confidence chart, the companions card, the topics grid and card (tags, authors, categories) and the heat strips are switched off in the page but still in the code (assets/views.js and class-af-views.php), so they can be turned back on.
+
 ## 0.27.0: by author and category
 
 On Citation views, the topics grid and the "What a topic cites" card have a "By tag / author / category" switch. By author shows what each writer cites (is there a distinctive canon per author?); by category does the same for categories. Everything else works as for tags: click a cell for its posts, a name for its texts, hide rows with ×. Hidden rows are remembered per grouping, in the browser only.

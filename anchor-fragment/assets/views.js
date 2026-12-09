@@ -107,7 +107,7 @@
 	/* ---------------------------------------------------------------- bar charts */
 
 	function docsChart( v ) {
-		var c = card( 'Which documents get cited', 'Posts that cite at least one text of each document. Hover for the number of different texts.' );
+		var c = card( 'Most cited documents', 'Posts that cite at least one text of each document. Hover for the number of different texts.' );
 		var b = chartBox( 40 + v.by_doc.length * 26 );
 		c.appendChild( b.box );
 		charts.push( new Chart( b.cv, {
@@ -592,14 +592,11 @@
 		statusEl.textContent = v.posts + ' posts, ' + v.paragraphs + ' texts';
 		grid = el( 'div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:0 1.25em;max-width:1400px' } );
 		body.appendChild( grid );
+		// Kept for now: most cited documents, most cited texts, citations over the years, and the two maps. The other views
+		// (match confidence, companions, topics, heat strips) are still in this file, switched off, and can be added back here.
 		grid.appendChild( docsChart( v ) );
-		grid.appendChild( statusChart( v ) );
-		grid.appendChild( yearChart( v ) );
 		grid.appendChild( topChart( v, postsPanel() ) );
-		grid.appendChild( neighboursCard( v ) );
-		grid.appendChild( topicGrid( v ) );
-		grid.appendChild( topicCard( v ) );
-		grid.appendChild( heatStrips( v, postsPanel() ) );
+		grid.appendChild( yearChart( v ) );
 		grid.appendChild( docNetwork( v ) );
 		grid.appendChild( paraNetwork( v, postsPanel() ) );
 	}
