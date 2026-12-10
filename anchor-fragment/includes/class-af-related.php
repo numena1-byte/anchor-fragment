@@ -48,31 +48,30 @@ class AF_Related {
 
 	/** A single shared text counts as evidence only if it is at least this share of the texts this post cites. */
 	const SINGLE_SHARE = 0.5;
-	/** Weight of the overlap between the two posts' sets of documents. */
-	const DOC_BONUS = 0.1;
+	/** The most a single shared text can count for, so one obscure text cannot outweigh the rest. */
+	const MAX_WEIGHT = 0.5;
 
 	/**
-	 * Rank other posts by how much of their citing they share with this one.
+	 * Rank other posts by how much of this post's citing they also cite.
 	 *
-	 * Each shared text counts for its rarity: 1 / ln(2 + n)^2, where n is the number of other posts citing it, so a text
-	 * every post cites adds almost nothing. The sum is divided by the geometric mean of the two posts' sizes (the number
-	 * of texts each cites), so a post that cites forty texts and shares one is not as close as a short post that shares
-	 * one. A small bonus rewards posts that cite the same documents. A post qualifies only with at least two shared
-	 * texts, or with one text that makes up at least half of what this post cites (a post that cites a single text is
-	 * related to others citing it); weaker matches are left out rather than padded in.
+	 * Each text counts for its rarity: 1 / ln(2 + n)^2 where n is the number of other posts citing it (never more than
+	 * MAX_WEIGHT), so a text that every post cites adds little. A post's score is the weight of the texts it shares with
+	 * this post, as a share of the weight of all the texts this post cites: 1 means it cites everything this post does.
+	 * Posts with the same score are listed newest first. A post qualifies only with at least two shared texts, or with
+	 * one text that makes up at least half of what this post cites; weaker matches are left out rather than padded in.
 	 *
-	 * @param string[] $mine     "doc:loc" keys cited by the post.
-	 * @param array[]  $rows     { post_id, doc, loc, author } for the other posts' edges on any of those texts.
-	 * @param array    $profiles post id => doc => number of texts that post cites in that document (all its texts).
-	 * @param int      $limit    Posts to return.
-	 * @param int      $author   Optional: only this author's posts.
+	 * @param string[] $mine   "doc:loc" keys cited by the post.
+	 * @param array[]  $rows   { post_id, doc, loc, author, date } for the other posts' edges on any of those texts.
+	 * @param int      $limit  Posts to return.
+	 * @param int      $author Optional: only this author's posts.
 	 * @return array[] each { post_id, score, shared: string[] } best first; shared lists the rarest texts first.
 	 */
-	public static function rank( array $mine, array $rows, array $profiles = array(), $limit = self::SHOWN, $author = 0 ) {
+	public static function rank( array $mine, array $rows, $limit = self::SHOWN, $author = 0 ) {
 		$mine_set = array_flip( $mine );
 		$cited    = array(); // key => post id => true (all other posts citing it)
 		$by_post  = array(); // post id => key => true
 		$auth     = array();
+		$date     = array();
 		foreach ( $rows as $r ) {
 			$key = (string) $r['doc'] . ':' . (int) $r['loc'];
 			if ( ! isset( $mine_set[ $key ] ) ) {
@@ -82,37 +81,33 @@ class AF_Related {
 			$cited[ $key ][ $pid ]   = true;
 			$by_post[ $pid ][ $key ] = true;
 			$auth[ $pid ]            = (int) ( $r['author'] ?? 0 );
+			$date[ $pid ]            = (string) ( $r['date'] ?? '' );
 		}
-		$my_docs = array();
+		$w     = array(); // key => weight
+		$total = 0.0;
 		foreach ( $mine as $k ) {
-			$my_docs[ explode( ':', $k )[0] ] = true;
+			$w[ $k ] = min( self::MAX_WEIGHT, 1 / pow( log( 2 + count( $cited[ $k ] ?? array() ) ), 2 ) );
+			$total  += $w[ $k ];
 		}
-		$a   = max( 1, count( $mine ) );
 		$out = array();
 		foreach ( $by_post as $pid => $keys ) {
 			if ( $author && $auth[ $pid ] !== (int) $author ) {
 				continue;
 			}
-			$sum    = 0.0;
-			$weight = array();
-			foreach ( array_keys( $keys ) as $k ) {
-				$n            = count( $cited[ $k ] );
-				$weight[ $k ] = 1 / pow( log( 2 + $n ), 2 );
-				$sum         += $weight[ $k ];
-			}
-			if ( count( $keys ) < 2 && count( $keys ) / $a < self::SINGLE_SHARE ) {
+			if ( count( $keys ) < 2 && count( $keys ) / max( 1, count( $mine ) ) < self::SINGLE_SHARE ) {
 				continue;
 			}
-			$theirs = $profiles[ $pid ] ?? array();
-			$b      = max( count( $keys ), array_sum( $theirs ) );
-			$union  = count( $my_docs + array_flip( array_keys( $theirs ) ) );
-			$inter  = count( array_intersect_key( $my_docs, $theirs ) );
-			$score  = $sum / sqrt( $a * $b ) + self::DOC_BONUS * ( $union ? $inter / $union : 0 );
-			arsort( $weight );
-			$out[] = array( 'post_id' => $pid, 'score' => round( $score, 4 ), 'shared' => array_keys( $weight ) );
+			$sum = 0.0;
+			$ws  = array();
+			foreach ( array_keys( $keys ) as $k ) {
+				$ws[ $k ] = $w[ $k ];
+				$sum     += $w[ $k ];
+			}
+			arsort( $ws );
+			$out[] = array( 'post_id' => $pid, 'score' => $total ? round( $sum / $total, 3 ) : 0, 'shared' => array_keys( $ws ), 'date' => $date[ $pid ] );
 		}
 		usort( $out, function ( $x, $y ) {
-			return $y['score'] <=> $x['score'] ?: count( $y['shared'] ) <=> count( $x['shared'] ) ?: $y['post_id'] <=> $x['post_id'];
+			return $y['score'] <=> $x['score'] ?: strcmp( $y['date'], $x['date'] ) ?: $y['post_id'] <=> $x['post_id'];
 		} );
 		return array_slice( $out, 0, $limit );
 	}
@@ -163,29 +158,9 @@ class AF_Related {
 		$in_k  = implode( ',', array_fill( 0, count( $keys ), '%s' ) );
 		$sts   = AF_Graph::status_set( 'high' );
 		$in_s  = implode( ',', array_fill( 0, count( $sts ), '%s' ) );
-		$sql   = "SELECT c.post_id AS post_id, c.doc AS doc, c.loc_num AS loc, p.post_author AS author FROM {$t} c JOIN {$wpdb->posts} p ON p.ID = c.post_id WHERE p.post_status = 'publish' AND p.post_type IN ({$in_t}) AND c.post_id <> %d AND (c.confirmed IS NULL OR c.confirmed = 1) AND (c.status IN ({$in_s}) OR c.confirmed = 1) AND CONCAT(c.doc, ':', c.loc_num) IN ({$in_k})";
+		$sql   = "SELECT c.post_id AS post_id, c.doc AS doc, c.loc_num AS loc, p.post_author AS author, p.post_date AS date FROM {$t} c JOIN {$wpdb->posts} p ON p.ID = c.post_id WHERE p.post_status = 'publish' AND p.post_type IN ({$in_t}) AND c.post_id <> %d AND (c.confirmed IS NULL OR c.confirmed = 1) AND (c.status IN ({$in_s}) OR c.confirmed = 1) AND CONCAT(c.doc, ':', c.loc_num) IN ({$in_k})";
 		$args  = array_merge( $types, array( (int) $post_id ), $sts, $keys );
 		return (array) $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A ); // phpcs:ignore WordPress.DB
-	}
-
-	/** For these posts: post id => doc => how many texts the post cites in it (confident citations, all its texts). */
-	public static function profiles( array $post_ids ) {
-		global $wpdb;
-		if ( ! $post_ids ) {
-			return array();
-		}
-		$t    = AF_Graph::table();
-		$sts  = AF_Graph::status_set( 'high' );
-		$in_s = implode( ',', array_fill( 0, count( $sts ), '%s' ) );
-		$out  = array();
-		foreach ( array_chunk( array_map( 'intval', $post_ids ), 400 ) as $chunk ) {
-			$in_p = implode( ',', $chunk );
-			$sql  = "SELECT c.post_id AS post_id, c.doc AS doc, COUNT(DISTINCT c.loc_num) AS n FROM {$t} c WHERE c.post_id IN ({$in_p}) AND (c.confirmed IS NULL OR c.confirmed = 1) AND (c.status IN ({$in_s}) OR c.confirmed = 1) GROUP BY c.post_id, c.doc";
-			foreach ( (array) $wpdb->get_results( $wpdb->prepare( $sql, $sts ), ARRAY_A ) as $r ) { // phpcs:ignore WordPress.DB
-				$out[ (int) $r['post_id'] ][ (string) $r['doc'] ] = (int) $r['n'];
-			}
-		}
-		return $out;
 	}
 
 	/** Related posts for the scopes on offer: [ 'site' => [...], 'author' => [...] ]. Cached for a few hours. */
@@ -201,9 +176,8 @@ class AF_Related {
 			$use    = array_slice( $mine, 0, self::MAX_KEYS );
 			$rows     = self::others( $use, $post_id );
 			$author   = (int) get_post_field( 'post_author', $post_id );
-			$profiles = self::profiles( array_values( array_unique( array_map( 'intval', array_column( $rows, 'post_id' ) ) ) ) );
-			$data['site']   = self::rank( $use, $rows, $profiles, self::SHOWN );
-			$data['author'] = self::rank( $use, $rows, $profiles, self::SHOWN, $author );
+			$data['site']   = self::rank( $use, $rows, self::SHOWN );
+			$data['author'] = self::rank( $use, $rows, self::SHOWN, $author );
 		}
 		set_transient( $key, $data, self::TTL );
 		return $data;
