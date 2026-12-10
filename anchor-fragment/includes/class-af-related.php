@@ -46,8 +46,8 @@ class AF_Related {
 
 	/* ------------------------------------------------------------------ ranking (no WordPress needed) */
 
-	/** A single shared text counts as evidence only if no more than this many other posts cite it. */
-	const RARE = 10;
+	/** A single shared text counts as evidence only if it is at least this share of the texts this post cites. */
+	const SINGLE_SHARE = 0.5;
 	/** Weight of the overlap between the two posts' sets of documents. */
 	const DOC_BONUS = 0.1;
 
@@ -58,7 +58,8 @@ class AF_Related {
 	 * every post cites adds almost nothing. The sum is divided by the geometric mean of the two posts' sizes (the number
 	 * of texts each cites), so a post that cites forty texts and shares one is not as close as a short post that shares
 	 * one. A small bonus rewards posts that cite the same documents. A post qualifies only with at least two shared
-	 * texts, or one text that few other posts cite (RARE); weaker matches are left out rather than padded in.
+	 * texts, or with one text that makes up at least half of what this post cites (a post that cites a single text is
+	 * related to others citing it); weaker matches are left out rather than padded in.
 	 *
 	 * @param string[] $mine     "doc:loc" keys cited by the post.
 	 * @param array[]  $rows     { post_id, doc, loc, author } for the other posts' edges on any of those texts.
@@ -94,16 +95,12 @@ class AF_Related {
 			}
 			$sum    = 0.0;
 			$weight = array();
-			$rare   = false;
 			foreach ( array_keys( $keys ) as $k ) {
 				$n            = count( $cited[ $k ] );
 				$weight[ $k ] = 1 / pow( log( 2 + $n ), 2 );
 				$sum         += $weight[ $k ];
-				if ( $n <= self::RARE ) {
-					$rare = true;
-				}
 			}
-			if ( count( $keys ) < 2 && ! $rare ) {
+			if ( count( $keys ) < 2 && count( $keys ) / $a < self::SINGLE_SHARE ) {
 				continue;
 			}
 			$theirs = $profiles[ $pid ] ?? array();
