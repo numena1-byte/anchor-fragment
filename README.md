@@ -51,6 +51,10 @@ A cite that starts the sentence right after a quotation and is its subject ("...
 
 On "Citations to fix", the filters are named "Citation and text disagree" and "Text not found".
 
+## 0.32.0: Related citations ranks on stronger evidence
+
+A post that shares a single text with this one is no longer enough, unless few other posts cite that text. Each shared text counts for its rarity (1 / ln(2 + n)^2, n = other posts citing it). The total is divided by the geometric mean of the two posts' sizes, so a long post that shares one text is not as close as a short one, and a small bonus rewards posts that cite the same documents. A post qualifies with at least two shared texts, or one text cited by ten other posts or fewer; weaker matches are left out, so a post may show fewer cards, or none.
+
 ## 0.31.1
 
 Cited in this post: the documents sit side by side and wrap, using the full width of the box.
